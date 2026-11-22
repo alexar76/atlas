@@ -24,6 +24,30 @@ FIELD_META: dict[str, dict[str, str]] = {
     "wave_qc_flag": {"label": "Wave quality flag", "unit": "", "hint": "Provider code 1 is good and 0 is unevaluated"},
     "sea_temperature_c": {"label": "Sea-surface temperature", "unit": "°C", "hint": "Measured by the buoy"},
     "wind_direction_deg": {"label": "Wind direction", "unit": "°", "hint": "Direction relative to true north"},
+    "diesel_eur_l": {"label": "Diesel, median", "unit": "€/L", "hint": "Median pump price among stations within 5 km"},
+    "diesel_min_eur_l": {"label": "Diesel, lowest", "unit": "€/L", "hint": "Lowest pump price among stations within 5 km"},
+    "petrol_e10_eur_l": {"label": "Petrol E10, median", "unit": "€/L", "hint": "Median pump price among stations within 5 km"},
+    "petrol_e10_min_eur_l": {"label": "Petrol E10, lowest", "unit": "€/L", "hint": "Lowest pump price among stations within 5 km"},
+    "petrol_sp98_eur_l": {"label": "Petrol SP98, median", "unit": "€/L", "hint": "Median pump price among stations within 5 km"},
+    "petrol_sp98_min_eur_l": {"label": "Petrol SP98, lowest", "unit": "€/L", "hint": "Lowest pump price among stations within 5 km"},
+    "fuel_station_count": {"label": "Stations counted", "unit": "", "hint": "Stations with a price updated in the last 7 days"},
+    "delay_program_active": {"label": "FAA program in effect", "unit": "", "hint": "1 when the FAA lists a ground stop or delay program"},
+    "ground_stop": {"label": "Ground stop", "unit": "", "hint": "1 while departures to this airport are held at their origin"},
+    "ground_delay_avg_min": {"label": "Ground delay, average", "unit": "min", "hint": "FAA ground delay program average"},
+    "ground_delay_max_min": {"label": "Ground delay, maximum", "unit": "min", "hint": "FAA ground delay program maximum"},
+    "arrival_delay_max_min": {"label": "Arrival delay, up to", "unit": "min", "hint": "Upper bound of the FAA arrival delay range"},
+    "departure_delay_max_min": {"label": "Departure delay, up to", "unit": "min", "hint": "Upper bound of the FAA departure delay range"},
+    "port_open": {"label": "Port open", "unit": "", "hint": "1 when CBP reports the crossing open"},
+    "passenger_delay_min": {"label": "Passenger vehicles, delay", "unit": "min", "hint": "CBP estimate for standard lanes"},
+    "passenger_lanes_open": {"label": "Passenger lanes open", "unit": "", "hint": "Standard lanes"},
+    "commercial_delay_min": {"label": "Commercial vehicles, delay", "unit": "min", "hint": "CBP estimate for standard lanes"},
+    "commercial_lanes_open": {"label": "Commercial lanes open", "unit": "", "hint": "Standard lanes"},
+    "pedestrian_delay_min": {"label": "Pedestrians, delay", "unit": "min", "hint": "CBP estimate for standard lanes"},
+    "pedestrian_lanes_open": {"label": "Pedestrian lanes open", "unit": "", "hint": "Standard lanes"},
+    "source_published_unix": {"label": "Published by the source", "unit": "", "hint": "The publisher’s own timestamp for this reading"},
+    "source_expires_unix": {"label": "Valid until", "unit": "", "hint": "End of validity stated by the publisher"},
+    "avalanche_danger_level": {"label": "Danger level today", "unit": "/5", "hint": "European avalanche danger scale; 0 means no rating is published"},
+    "avalanche_danger_level_tomorrow": {"label": "Danger level tomorrow", "unit": "/5", "hint": "European avalanche danger scale; 0 means no rating is published"},
     "water_level_nn2000_m": {"label": "Water level", "unit": "m NN2000", "hint": "Relative to Norway’s NN2000 vertical datum"},
     "air_gap_m": {"label": "Bridge clearance", "unit": "m", "hint": "Distance from the designated bridge reference point to the water surface"},
     "air_gap_sigma_m": {"label": "Sample standard deviation", "unit": "m", "hint": "NOAA’s reported spread for the measurement interval"},
@@ -377,6 +401,10 @@ FIELD_META: dict[str, dict[str, str]] = {
 }
 
 LAYER_BLURB: dict[str, str] = {
+    "fuel_price": "Pump prices from France’s national Prix des carburants feed (DGCCRF, Licence Ouverte 2.0): median and lowest price among stations within 5 km of the city centre.",
+    "airport_status": "FAA National Airspace System status: ground stops and delay programs in effect at the airport. Not a per-flight delay.",
+    "border_wait": "U.S. Customs and Border Protection estimated waits at a land crossing, standard lanes, entering the United States. Map position is approximate.",
+    "avalanche": "Regional avalanche danger from the public bulletins of NVE Varsom (Norway, NLOD) and WSL SLF (Switzerland, CC BY 4.0). A regional forecast, not a slope assessment.",
     "bridge_clearance": "Preliminary NOAA PORTS clearance measured at the designated reference point on each bridge.",
     "ocean_drifters": "Observed drifter position and sea-surface temperature from NOAA AOML OSMC (CC0 1.0).",
     "power_outages": "UK Power Networks incidents (CC BY 4.0). Map points represent approximate areas reported by the operator.",
@@ -531,6 +559,30 @@ def headline(layer: str, values: dict[str, Any]) -> str:
         if layer == "river_forecast":
             peak = _fmt_num(values.get("forecast_stage_m"), digits=2)
             return f"Forecast peak {peak} m" if peak is not None else "River forecast"
+        if layer == "fuel_price":
+            diesel, e10 = (_fmt_num(values.get(key), digits=3) for key in ("diesel_eur_l", "petrol_e10_eur_l"))
+            parts = [f"{name} {price} €/L" for name, price in (("Diesel", diesel), ("E10", e10)) if price is not None]
+            return " · ".join(parts) if parts else "Fuel prices"
+        if layer == "airport_status":
+            if values.get("ground_stop") == 1:
+                return "Ground stop"
+            delays = [values.get(key) for key in ("ground_delay_avg_min", "departure_delay_max_min", "arrival_delay_max_min")]
+            worst = max((float(d) for d in delays if isinstance(d, (int, float))), default=None)
+            if worst is not None:
+                return f"Delays up to {_fmt_num(worst, digits=0)} min"
+            if values.get("delay_program_active") == 0:
+                return "No FAA delay program"
+            return "FAA delay program" if values.get("delay_program_active") == 1 else "Airport status"
+        if layer == "border_wait":
+            if values.get("port_open") == 0:
+                return "Crossing closed"
+            wait = _fmt_num(values.get("passenger_delay_min"), digits=0)
+            return f"Cars {wait} min" if wait is not None else "Border wait"
+        if layer == "avalanche":
+            level = values.get("avalanche_danger_level")
+            if level == 0:
+                return "No rating published"
+            return f"Danger level {_fmt_num(level, digits=0)}/5" if isinstance(level, (int, float)) else "Avalanche danger"
         if layer == "bridge_clearance":
             gap = _fmt_num(values.get("air_gap_m"), digits=2)
             return f"Clearance {gap} m" if gap is not None else "Bridge clearance"
@@ -744,6 +796,8 @@ def metric_rows(values: dict[str, Any], *, layer: str = "") -> list[dict[str, st
             digits = 3
         elif key.startswith("price_"):
             digits = 2
+        elif key.endswith("_eur_l"):
+            digits = 3  # pump prices are posted to a tenth of a cent
         elif key in {"scene_class", "negative_intervals_24h", "resolution_min"}:
             digits = 0
         if key.endswith("_unix"):
@@ -840,6 +894,10 @@ def build_detail(
         blurb = "Slovenian Environment Agency (ARSO) preliminary river observations. Stage refers to the local gauge datum."
     elif device_id.startswith("kartverket-tide-"):
         blurb = "Kartverket observed sea level relative to Norway’s NN2000 vertical datum (CC BY 4.0)."
+    elif device_id.startswith("slf-snow-"):
+        blurb = "WSL SLF IMIS automatic station: measured snow depth and 30-minute mean air temperature (CC BY 4.0). Unchecked data."
+    elif device_id.startswith("dk-grid-"):
+        blurb = "Energinet five-minute CO₂ emission of electricity for a Danish price area (CC BY 4.0), by Energinet’s own method."
     elif device_id.startswith("bfs-odl-"):
         blurb = "BfS ambient gamma dose equivalent rate, measured hourly (dl-de/by-2-0)."
     elif device_id.startswith("entur-tr-"):

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Map layers `fuel_price`, `airport_status`, `border_wait` and `avalanche` (95 points with the SLF snow stations and
+  the two Danish grid areas), with card labels, source-time expiry and the legend in five languages (2026-11-22).
+
 ## [0.4.0] - 2026-11-08
 
 ### Added

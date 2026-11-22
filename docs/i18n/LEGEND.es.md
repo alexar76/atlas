@@ -8,7 +8,7 @@ Esta leyenda se genera desde `atlas.stations.LAYER_META` y `STATION_CATALOG`; no
 
 El color identifica la capa, no la gravedad ni la salud del sensor. Algunas capas relacionadas comparten color intencionadamente; se distinguen por la clave y el filtro de capa. Los estados LIVE/SIM y la disponibilidad se muestran por separado.
 
-El catálogo define actualmente 66 capas y 1042 dispositivos configurados. Las fuentes densas y de eventos pueden crear puntos de lectura adicionales en ejecución.
+El catálogo define actualmente 70 capas y 1137 dispositivos configurados. Las fuentes densas y de eventos pueden crear puntos de lectura adicionales en ejecución.
 
 El mapa completo también ofrece **Imágenes de radar de NOAA**, un ráster de reflectividad NOAA/NWS MRMS fuera del recuento de capas de datos. La fila `radar` muestra el estado de las estaciones NEXRAD.
 
@@ -16,6 +16,10 @@ En `flood`, `usgs-rtfi-01` identifica puntos evaluados donde se ha superado prov
 
 | Color | Clave de capa | Qué representa | Ejemplos de device_id |
 |---|---|---|---|
+| <span style="color:#fb923c">●</span> `#fb923c` | `fuel_price` | Precios de combustible | `fr-fuel-paris`, `fr-fuel-lyon`, `fr-fuel-marseille`, `fr-fuel-toulouse` +8 |
+| <span style="color:#c084fc">●</span> `#c084fc` | `airport_status` | Demoras en aeropuertos | `faa-status-atl`, `faa-status-aus`, `faa-status-bna`, `faa-status-bos` +26 |
+| <span style="color:#facc15">●</span> `#facc15` | `border_wait` | Esperas en frontera | `cbp-wait-250401`, `cbp-wait-250601`, `cbp-wait-250302`, `cbp-wait-260401` +10 |
+| <span style="color:#f87171">●</span> `#f87171` | `avalanche` | Peligro de aludes | `varsom-3003`, `varsom-3010`, `varsom-3011`, `varsom-3014` +21 |
 | <span style="color:#bef264">●</span> `#bef264` | `ev_charging` | Recarga de vehículos eléctricos | `ndw-ev-charging-01` |
 | <span style="color:#f97316">●</span> `#f97316` | `wildfire_perimeters` | Perímetros de incendios | `bc-wildfire-01` |
 | <span style="color:#fde047">●</span> `#fde047` | `pollen` | Polen medido | `ch-pollen-pbe`, `ch-pollen-pbs`, `ch-pollen-pbu`, `ch-pollen-pcf` +11 |
@@ -36,7 +40,7 @@ En `flood`, `usgs-rtfi-01` identifica puntos evaluados donde se ha superado prov
 | <span style="color:#22d3ee">●</span> `#22d3ee` | `river_forecast` | Previsión del nivel de los ríos | `nwps-pttp1`, `nwps-rmdv2`, `nwps-vckm6`, `nwps-dlrt2` |
 | <span style="color:#2563eb">●</span> `#2563eb` | `marine` | Marino | `ie-buoy-m2`, `au-wave-apollo-bay`, `fmi-marine-103976`, `cdip-pointreyes-01`, `ndbc-01`, `om-marine-01` +31 |
 | <span style="color:#84cc16">●</span> `#84cc16` | `ghg` | GEI | `icos-htm-01`, `icos-zsf-01`, `icos-lin-01` |
-| <span style="color:#c4a35a">●</span> `#c4a35a` | `grid` | Red (carbono) | `rte-grid-01`, `uk-grid-01`, `eia-01` |
+| <span style="color:#c4a35a">●</span> `#c4a35a` | `grid` | Red (carbono) | `dk-grid-dk1-01`, `rte-grid-01`, `uk-grid-01`, `eia-01` +1 |
 | <span style="color:#ff6b4a">●</span> `#ff6b4a` | `quake` | Sismos | `jma-quake-01`, `usgs-quake-01`, `emsc-01`, `geonet-01` +2 |
 | <span style="color:#e8b86d">●</span> `#e8b86d` | `energy` | Energía | `em-01` |
 | <span style="color:#f97316">●</span> `#f97316` | `fire` | Incendios | `firms-fire-01` |
@@ -68,7 +72,7 @@ En `flood`, `usgs-rtfi-01` identifica puntos evaluados donde se ha superado prov
 | <span style="color:#84cc16">●</span> `#84cc16` | `radnet` | EPA RadNet | `radnet-ak-anchorage`, `radnet-ak-fairbanks`, `radnet-ak-juneau`, `radnet-birmingham` +136 |
 | <span style="color:#a16207">●</span> `#a16207` | `soil` | Humedad del suelo | `soil-ottawa`, `soil-berlin`, `soil-delhi`, `soil-tokyo` +2 |
 | <span style="color:#f59e0b">●</span> `#f59e0b` | `solar` | Irradiación solar | `solar-ottawa`, `solar-berlin`, `solar-delhi`, `solar-tokyo` +2 |
-| <span style="color:#bae6fd">●</span> `#bae6fd` | `snow` | Manto de nieve | `snotel-335`, `snow-rainier`, `snow-tahoe`, `snow-mammoth` +4 |
+| <span style="color:#bae6fd">●</span> `#bae6fd` | `snow` | Manto de nieve | `slf-snow-aro2`, `snotel-335`, `snow-rainier`, `snow-tahoe` +16 |
 | <span style="color:#67e8f9">●</span> `#67e8f9` | `sea_ice` | Hielo marino | `nsidc-ice-01` |
 | <span style="color:#ef4444">●</span> `#ef4444` | `land_temperature` | Temperatura terrestre | `lst-ottawa`, `lst-berlin`, `lst-delhi`, `lst-tokyo` +2 |
 | <span style="color:#38bdf8">●</span> `#38bdf8` | `aviation` | METAR aviación | `metar-kjfk-01`, `metar-klga-01`, `metar-kbos-01`, `metar-kord-01` +10 |

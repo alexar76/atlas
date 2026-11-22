@@ -8,7 +8,7 @@
 
 Цвет обозначает слой, а не опасность или исправность датчика. Некоторые родственные слои намеренно используют одинаковый цвет; различайте их по ключу и фильтру слоя. Состояния LIVE/SIM и доступность показываются отдельно.
 
-Число слоёв в каталоге — 66, настроенных устройств — 1042. Событийные и плотные источники могут добавлять точки показаний во время работы.
+Число слоёв в каталоге — 70, настроенных устройств — 1137. Событийные и плотные источники могут добавлять точки показаний во время работы.
 
 На полной карте также доступен **«Радар NOAA»**. Это растр отражаемости NOAA/NWS MRMS, который не входит в число слоёв данных. В строке `radar` ниже показано состояние станций NEXRAD.
 
@@ -16,6 +16,10 @@
 
 | Цвет | Ключ слоя | Что изображает | Примеры device_id |
 |---|---|---|---|
+| <span style="color:#fb923c">●</span> `#fb923c` | `fuel_price` | Цены на топливо | `fr-fuel-paris`, `fr-fuel-lyon`, `fr-fuel-marseille`, `fr-fuel-toulouse` +8 |
+| <span style="color:#c084fc">●</span> `#c084fc` | `airport_status` | Задержки в аэропортах | `faa-status-atl`, `faa-status-aus`, `faa-status-bna`, `faa-status-bos` +26 |
+| <span style="color:#facc15">●</span> `#facc15` | `border_wait` | Очереди на границе | `cbp-wait-250401`, `cbp-wait-250601`, `cbp-wait-250302`, `cbp-wait-260401` +10 |
+| <span style="color:#f87171">●</span> `#f87171` | `avalanche` | Лавинная опасность | `varsom-3003`, `varsom-3010`, `varsom-3011`, `varsom-3014` +21 |
 | <span style="color:#bef264">●</span> `#bef264` | `ev_charging` | Зарядки электромобилей | `ndw-ev-charging-01` |
 | <span style="color:#f97316">●</span> `#f97316` | `wildfire_perimeters` | Периметры природных пожаров | `bc-wildfire-01` |
 | <span style="color:#fde047">●</span> `#fde047` | `pollen` | Измерения пыльцы | `ch-pollen-pbe`, `ch-pollen-pbs`, `ch-pollen-pbu`, `ch-pollen-pcf` +11 |
@@ -36,7 +40,7 @@
 | <span style="color:#22d3ee">●</span> `#22d3ee` | `river_forecast` | Прогнозы уровня рек | `nwps-pttp1`, `nwps-rmdv2`, `nwps-vckm6`, `nwps-dlrt2` |
 | <span style="color:#2563eb">●</span> `#2563eb` | `marine` | Море | `ie-buoy-m2`, `au-wave-apollo-bay`, `fmi-marine-103976`, `cdip-pointreyes-01`, `ndbc-01`, `om-marine-01` +31 |
 | <span style="color:#84cc16">●</span> `#84cc16` | `ghg` | Парниковые газы | `icos-htm-01`, `icos-zsf-01`, `icos-lin-01` |
-| <span style="color:#c4a35a">●</span> `#c4a35a` | `grid` | Сеть (углерод) | `rte-grid-01`, `uk-grid-01`, `eia-01` |
+| <span style="color:#c4a35a">●</span> `#c4a35a` | `grid` | Сеть (углерод) | `dk-grid-dk1-01`, `rte-grid-01`, `uk-grid-01`, `eia-01` +1 |
 | <span style="color:#ff6b4a">●</span> `#ff6b4a` | `quake` | Землетрясения | `jma-quake-01`, `usgs-quake-01`, `emsc-01`, `geonet-01` +2 |
 | <span style="color:#e8b86d">●</span> `#e8b86d` | `energy` | Энергия | `em-01` |
 | <span style="color:#f97316">●</span> `#f97316` | `fire` | Пожары | `firms-fire-01` |
@@ -68,7 +72,7 @@
 | <span style="color:#84cc16">●</span> `#84cc16` | `radnet` | EPA RadNet | `radnet-ak-anchorage`, `radnet-ak-fairbanks`, `radnet-ak-juneau`, `radnet-birmingham` +136 |
 | <span style="color:#a16207">●</span> `#a16207` | `soil` | Влажность почвы | `soil-ottawa`, `soil-berlin`, `soil-delhi`, `soil-tokyo` +2 |
 | <span style="color:#f59e0b">●</span> `#f59e0b` | `solar` | Солнечная радиация | `solar-ottawa`, `solar-berlin`, `solar-delhi`, `solar-tokyo` +2 |
-| <span style="color:#bae6fd">●</span> `#bae6fd` | `snow` | Снежный покров | `snotel-335`, `snow-rainier`, `snow-tahoe`, `snow-mammoth` +4 |
+| <span style="color:#bae6fd">●</span> `#bae6fd` | `snow` | Снежный покров | `slf-snow-aro2`, `snotel-335`, `snow-rainier`, `snow-tahoe` +16 |
 | <span style="color:#67e8f9">●</span> `#67e8f9` | `sea_ice` | Морской лёд | `nsidc-ice-01` |
 | <span style="color:#ef4444">●</span> `#ef4444` | `land_temperature` | Температура суши | `lst-ottawa`, `lst-berlin`, `lst-delhi`, `lst-tokyo` +2 |
 | <span style="color:#38bdf8">●</span> `#38bdf8` | `aviation` | Авиа METAR | `metar-kjfk-01`, `metar-klga-01`, `metar-kbos-01`, `metar-kord-01` +10 |

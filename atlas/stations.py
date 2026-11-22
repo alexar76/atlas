@@ -1840,6 +1840,101 @@ for _did, _layer, _cap, _lat, _lon, _label, _place, _ttl in (
     }
 
 
+def _register_travel_and_alpine_points() -> None:
+    """Fuel prices, airport programs, border waits, avalanche bulletins, IMIS snow, Danish grid."""
+    # Coordinates mirror the GAIA device tables in gaia/devices/live_travel.py and live_alpine.py.
+    fuel = (
+        ("paris", 48.8566, 2.3522, "Paris"), ("lyon", 45.7640, 4.8357, "Lyon"),
+        ("marseille", 43.2965, 5.3698, "Marseille"), ("toulouse", 43.6047, 1.4442, "Toulouse"),
+        ("bordeaux", 44.8378, -0.5792, "Bordeaux"), ("lille", 50.6292, 3.0573, "Lille"),
+        ("nantes", 47.2184, -1.5536, "Nantes"), ("strasbourg", 48.5734, 7.7521, "Strasbourg"),
+        ("nice", 43.7102, 7.2620, "Nice"), ("rennes", 48.1173, -1.6778, "Rennes"),
+        ("montpellier", 43.6108, 3.8767, "Montpellier"), ("grenoble", 45.1885, 5.7245, "Grenoble"),
+    )
+    airports = (
+        ("ATL", 33.6297, -84.4422, "Atlanta Hartsfield-Jackson"), ("AUS", 30.1831, -97.6806, "Austin-Bergstrom"),
+        ("BNA", 36.1105, -86.6881, "Nashville"), ("BOS", 42.3606, -71.0097, "Boston Logan"),
+        ("BWI", 39.1733, -76.6840, "Baltimore-Washington"), ("CLT", 35.2225, -80.9543, "Charlotte Douglas"),
+        ("DCA", 38.8472, -77.0345, "Washington Reagan National"), ("DEN", 39.8466, -104.6562, "Denver"),
+        ("DFW", 32.8974, -97.0220, "Dallas-Fort Worth"), ("DTW", 42.2311, -83.3312, "Detroit Metro"),
+        ("EWR", 40.6828, -74.1692, "Newark Liberty"), ("FLL", 26.0787, -80.1622, "Fort Lauderdale-Hollywood"),
+        ("IAD", 38.9348, -77.4473, "Washington Dulles"), ("IAH", 29.9844, -95.3607, "Houston Bush"),
+        ("JFK", 40.6392, -73.7639, "New York JFK"), ("LAS", 36.0719, -115.1634, "Las Vegas Reid"),
+        ("LAX", 33.9382, -118.3866, "Los Angeles"), ("LGA", 40.7794, -73.8803, "New York LaGuardia"),
+        ("MCO", 28.4182, -81.3241, "Orlando"), ("MDW", 41.7841, -87.7552, "Chicago Midway"),
+        ("MIA", 25.7881, -80.3169, "Miami"), ("MSP", 44.8852, -93.2313, "Minneapolis-St Paul"),
+        ("ORD", 41.9602, -87.9316, "Chicago O'Hare"), ("PHL", 39.8733, -75.2268, "Philadelphia"),
+        ("PHX", 33.4278, -112.0037, "Phoenix Sky Harbor"), ("SAN", 32.7364, -117.1973, "San Diego"),
+        ("SEA", 47.4447, -122.3144, "Seattle-Tacoma"), ("SFO", 37.6196, -122.3656, "San Francisco"),
+        ("SLC", 40.7707, -111.9650, "Salt Lake City"), ("TPA", 27.9633, -82.5400, "Tampa"),
+    )
+    crossings = (
+        ("250401", 32.54, -117.03, "San Ysidro", "Mexico"), ("250601", 32.55, -116.94, "Otay Mesa (passenger)", "Mexico"),
+        ("250302", 32.66, -115.50, "Calexico West", "Mexico"), ("260401", 31.33, -110.94, "Nogales DeConcini", "Mexico"),
+        ("240201", 31.76, -106.45, "El Paso Bridge of the Americas", "Mexico"),
+        ("230402", 27.50, -99.50, "Laredo Bridge II", "Mexico"), ("230501", 26.10, -98.27, "Hidalgo", "Mexico"),
+        ("535504", 25.90, -97.50, "Brownsville Gateway", "Mexico"),
+        ("380001", 42.31, -83.07, "Detroit Ambassador Bridge", "Canada"),
+        ("380201", 43.00, -82.42, "Port Huron Blue Water Bridge", "Canada"),
+        ("090101", 42.91, -78.91, "Buffalo Peace Bridge", "Canada"), ("071201", 45.01, -73.45, "Champlain", "Canada"),
+        ("300402", 49.00, -122.76, "Blaine Peace Arch", "Canada"),
+        ("300401", 49.00, -122.74, "Blaine Pacific Highway", "Canada"),
+    )
+    varsom = (
+        ("3003", 78.22, 15.65, "Nordenskiöld Land"), ("3010", 69.58, 20.22, "Lyngen"), ("3011", 69.65, 18.96, "Tromsø"),
+        ("3014", 68.23, 14.57, "Lofoten og Vesterålen"), ("3015", 68.44, 17.43, "Ofoten"),
+        ("3022", 62.60, 9.70, "Trollheimen"), ("3023", 62.57, 7.69, "Romsdal"), ("3024", 62.10, 6.60, "Sunnmøre"),
+        ("3028", 61.55, 8.30, "Jotunheimen"), ("3029", 61.23, 7.10, "Indre Sogn"), ("3031", 60.63, 6.42, "Voss"),
+        ("3032", 60.86, 8.55, "Hallingdal"), ("3034", 60.07, 6.55, "Hardanger"),
+    )
+    slf_regions = (
+        ("ch-1222", 46.455, 7.291, "Gstaad"), ("ch-1242", 46.635, 8.000, "Grindelwald"),
+        ("ch-2122", 46.834, 8.432, "Engelberg"), ("ch-2223", 46.642, 8.553, "Northern Urseren"),
+        ("ch-4115", 46.132, 7.225, "Martigny - Verbier"), ("ch-4222", 46.058, 7.732, "Zermatt"),
+        ("ch-4223", 46.101, 7.938, "Saas Fee"), ("ch-5123", 46.762, 9.854, "Davos"),
+        ("ch-5124", 46.822, 9.159, "Flims"), ("ch-6111", 46.487, 8.533, "Val Bedretto"),
+        ("ch-7114", 46.520, 9.824, "St. Moritz"), ("ch-7121", 46.917, 10.361, "Samnaun"),
+    )
+    imis = (
+        ("aro2", 46.0288, 7.4459, "Les Fontanesses"), ("ber2", 46.4206, 10.0292, "Motta Bianca"),
+        ("dav2", 46.6989, 9.8194, "Bärentälli"), ("eng2", 46.9928, 9.1894, "Fitteren"),
+        ("gor2", 45.9872, 7.7836, "Gornergratsee"), ("klo2", 46.9091, 9.8739, "Madrisa"),
+        ("lau2", 46.4260, 7.3799, "Trüttlisbergpass"), ("saa2", 46.1718, 7.8794, "Seetal"),
+        ("sim2", 46.4675, 8.9808, "Piano del Simano"), ("tit2", 46.7860, 8.4095, "Titlisboden"),
+        ("wfj2", 46.8296, 9.8093, "Weissfluhjoch"), ("zer2", 46.0422, 7.7274, "Triftchumme"),
+    )
+
+    def point(device_id: str, layer: str, capability: str, lat: float, lon: float, label: str, place: str) -> None:
+        STATION_CATALOG[device_id] = {
+            "layer": layer, "capability": capability, "kind": "point", "mode": "live",
+            "label": label, "place": place, "lat": lat, "lon": lon, "max_ttl_s": 300,
+        }
+
+    for slug, lat, lon, name in fuel:
+        point(f"fr-fuel-{slug}", "fuel_price", "gaia.fuel.price.read@v1", lat, lon,
+              f"Pump prices · {name}", f"{name}, France")
+    for code, lat, lon, name in airports:
+        point(f"faa-status-{code.lower()}", "airport_status", "gaia.airport.status.read@v1", lat, lon,
+              f"FAA · {code} {name}", f"{name} airport, United States")
+    for port, lat, lon, name, across in crossings:
+        point(f"cbp-wait-{port}", "border_wait", "gaia.border.wait.read@v1", lat, lon,
+              f"CBP · {name}", f"{name}, United States–{across} border")
+    for region, lat, lon, name in varsom:
+        point(f"varsom-{region}", "avalanche", "gaia.avalanche.read@v1", lat, lon,
+              f"Varsom · {name}", f"{name}, Norway")
+    for region, lat, lon, name in slf_regions:
+        point(f"slf-aval-{region}", "avalanche", "gaia.avalanche.read@v1", lat, lon,
+              f"SLF · {name}", f"{name}, Switzerland")
+    for code, lat, lon, name in imis:
+        point(f"slf-snow-{code}", "snow", "gaia.snow.read@v1", lat, lon,
+              f"SLF IMIS · {name}", f"{name}, Switzerland")
+    point("dk-grid-dk1-01", "grid", "gaia.grid.read@v1", 56.15, 9.50, "Energinet · DK1", "West Denmark")
+    point("dk-grid-dk2-01", "grid", "gaia.grid.read@v1", 55.68, 12.57, "Energinet · DK2", "East Denmark")
+
+
+_register_travel_and_alpine_points()
+
+
 for _did, _layer, _cap, _lat, _lon, _label, _place, _ttl in (
     ("ndw-ev-charging-01", "ev_charging", "ev.charging", 52.09, 5.12, "NDW DOT-NL", "Netherlands", 60),
     ("bc-wildfire-01", "wildfire_perimeters", "fire.perimeters", 53.7, -126.6,
@@ -1888,6 +1983,26 @@ for _did, _lat, _lon, _label, _place in (
 
 
 LAYER_META: dict[str, dict[str, Any]] = {
+    "fuel_price": {
+        "color": "#fb923c", "label": "Fuel prices",
+        "labels": {"en": "Fuel prices", "ru": "Цены на топливо", "es": "Precios de combustible",
+                   "fr": "Prix des carburants", "zh": "燃油价格"},
+    },
+    "airport_status": {
+        "color": "#c084fc", "label": "Airport delays",
+        "labels": {"en": "Airport delays", "ru": "Задержки в аэропортах", "es": "Demoras en aeropuertos",
+                   "fr": "Retards aux aéroports", "zh": "机场延误"},
+    },
+    "border_wait": {
+        "color": "#facc15", "label": "Border waits",
+        "labels": {"en": "Border waits", "ru": "Очереди на границе", "es": "Esperas en frontera",
+                   "fr": "Attente aux frontières", "zh": "口岸等候"},
+    },
+    "avalanche": {
+        "color": "#f87171", "label": "Avalanche danger",
+        "labels": {"en": "Avalanche danger", "ru": "Лавинная опасность", "es": "Peligro de aludes",
+                   "fr": "Danger d’avalanche", "zh": "雪崩危险"},
+    },
     "ev_charging": {
         "color": "#bef264", "label": "EV charging",
         "labels": {"en": "EV charging", "ru": "Зарядки электромобилей", "es": "Recarga de vehículos eléctricos",

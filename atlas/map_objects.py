@@ -42,7 +42,12 @@ _OBSERVATION_TTL_S = {
     "arso-river-": 7200, "kartverket-tide-": 7200, "noaa-airgap-": 1080,
     "aoml-drifter-": 21600,
     "ch-pollen-": 7200, "ie-buoy-": 7200, "au-wave-": 7200,
+    "slf-snow-": 10800, "dk-grid-": 2700, "fr-fuel-": 7 * 86400,
 }
+# Published snapshots: usable until this long after the publisher's own timestamp.
+_PUBLISHED_TTL_S = {"faa-status-": 1800, "cbp-wait-": 2700}
+# Forecast bulletins carry their own end of validity.
+_BULLETIN_PREFIXES = ("varsom-", "slf-aval-")
 _FINTRAFFIC_NOTICE_IDS = {"fintraffic-road-announcements-01", "fintraffic-roadworks-01"}
 NDW_NOTICE_IDS = frozenset({"ndw-road-srti-01", "ndw-road-closures-01"})
 _SNAPSHOT_TTLS_S = {
@@ -168,7 +173,12 @@ def source_reading_expiry(station: dict[str, Any]) -> float | None:
     snapshot_id = str(station.get("parent_id") or device_id)
     try:
         obs_ttl = next((age for prefix, age in _OBSERVATION_TTL_S.items() if device_id.startswith(prefix)), None)
-        if device_id == "aoml-drifters-01" and "observation_unix" in values:
+        published_ttl = next((age for prefix, age in _PUBLISHED_TTL_S.items() if device_id.startswith(prefix)), None)
+        if published_ttl is not None:
+            expiry = float(values["source_published_unix"]) + published_ttl
+        elif device_id.startswith(_BULLETIN_PREFIXES):
+            expiry = float(values["source_expires_unix"])
+        elif device_id == "aoml-drifters-01" and "observation_unix" in values:
             expiry = float(values["observation_unix"]) + 21600
         elif obs_ttl is not None or device_id == "bfs-odl-01":
             expiry = float(values["observation_unix"]) + (obs_ttl or 7200)

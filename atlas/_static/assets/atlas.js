@@ -37,6 +37,7 @@
   const VIEWPORT_LAYERS = new Set([
     "road_events", "power_outages", "bikeshare", "bridge_clearance", "ocean_drifters", "hf_absorption",
     "wildfire_perimeters", "volcanic_ash", "storm_reports", ...REGIONAL_LAYERS,
+    "fuel_price", "airport_status", "border_wait", "avalanche",
   ]);
 
   function mount(opts) {
@@ -623,6 +624,12 @@
         const age = id.startsWith("noaa-airgap-") ? 18 * 60 : 6 * 3600;
         return Number.isFinite(observed) ? (observed + age) * 1000 : 0;
       }
+      if (id.startsWith("faa-status-") || id.startsWith("cbp-wait-")) {
+        return epochExpiry(values.source_published_unix, (id.startsWith("faa-status-") ? 30 : 45) * 60 * 1000);
+      }
+      if (id.startsWith("varsom-") || id.startsWith("slf-aval-")) return epochExpiry(values.source_expires_unix);
+      if (id.startsWith("slf-snow-")) return epochExpiry(values.observation_unix, 180 * 60 * 1000);
+      if (id.startsWith("dk-grid-")) return epochExpiry(values.observation_unix, 45 * 60 * 1000);
       if (id.startsWith("drap-cell-")) return epochExpiry(values.forecast_valid_unix, 15 * 60 * 1000);
       if (id.startsWith("eccc-smoke-")) {
         return Math.min(epochExpiry(values.forecast_valid_unix), epochExpiry(values.forecast_run_unix, 18 * 3600 * 1000));

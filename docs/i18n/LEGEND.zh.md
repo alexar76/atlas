@@ -8,7 +8,7 @@
 
 颜色标识图层，不表示严重程度或传感器健康状态。部分相关图层有意共用颜色；请通过图层键和筛选器区分。LIVE/SIM 状态与可用性另行显示。
 
-当前目录定义了 66 个图层和 1042 个已配置设备。事件和密集数据源可在运行时创建更多读数点。
+当前目录定义了 70 个图层和 1137 个已配置设备。事件和密集数据源可在运行时创建更多读数点。
 
 完整地图还提供 **NOAA 雷达影像**。这是一层不计入数据图层总数的 NOAA/NWS MRMS 反射率栅格。下表的 `radar` 行表示 NEXRAD 站点状态。
 
@@ -16,6 +16,10 @@
 
 | 颜色 | 图层键 | 表示内容 | device_id 示例 |
 |---|---|---|---|
+| <span style="color:#fb923c">●</span> `#fb923c` | `fuel_price` | 燃油价格 | `fr-fuel-paris`, `fr-fuel-lyon`, `fr-fuel-marseille`, `fr-fuel-toulouse` +8 |
+| <span style="color:#c084fc">●</span> `#c084fc` | `airport_status` | 机场延误 | `faa-status-atl`, `faa-status-aus`, `faa-status-bna`, `faa-status-bos` +26 |
+| <span style="color:#facc15">●</span> `#facc15` | `border_wait` | 口岸等候 | `cbp-wait-250401`, `cbp-wait-250601`, `cbp-wait-250302`, `cbp-wait-260401` +10 |
+| <span style="color:#f87171">●</span> `#f87171` | `avalanche` | 雪崩危险 | `varsom-3003`, `varsom-3010`, `varsom-3011`, `varsom-3014` +21 |
 | <span style="color:#bef264">●</span> `#bef264` | `ev_charging` | 电动车充电 | `ndw-ev-charging-01` |
 | <span style="color:#f97316">●</span> `#f97316` | `wildfire_perimeters` | 野火边界 | `bc-wildfire-01` |
 | <span style="color:#fde047">●</span> `#fde047` | `pollen` | 花粉实测 | `ch-pollen-pbe`, `ch-pollen-pbs`, `ch-pollen-pbu`, `ch-pollen-pcf` +11 |
@@ -36,7 +40,7 @@
 | <span style="color:#22d3ee">●</span> `#22d3ee` | `river_forecast` | 河流水位预报 | `nwps-pttp1`, `nwps-rmdv2`, `nwps-vckm6`, `nwps-dlrt2` |
 | <span style="color:#2563eb">●</span> `#2563eb` | `marine` | 海洋 | `ie-buoy-m2`, `au-wave-apollo-bay`, `fmi-marine-103976`, `cdip-pointreyes-01`, `ndbc-01`, `om-marine-01` +31 |
 | <span style="color:#84cc16">●</span> `#84cc16` | `ghg` | 温室气体 | `icos-htm-01`, `icos-zsf-01`, `icos-lin-01` |
-| <span style="color:#c4a35a">●</span> `#c4a35a` | `grid` | 电网碳强度 | `rte-grid-01`, `uk-grid-01`, `eia-01` |
+| <span style="color:#c4a35a">●</span> `#c4a35a` | `grid` | 电网碳强度 | `dk-grid-dk1-01`, `rte-grid-01`, `uk-grid-01`, `eia-01` +1 |
 | <span style="color:#ff6b4a">●</span> `#ff6b4a` | `quake` | 地震 | `jma-quake-01`, `usgs-quake-01`, `emsc-01`, `geonet-01` +2 |
 | <span style="color:#e8b86d">●</span> `#e8b86d` | `energy` | 能源 | `em-01` |
 | <span style="color:#f97316">●</span> `#f97316` | `fire` | 野火 | `firms-fire-01` |
@@ -68,7 +72,7 @@
 | <span style="color:#84cc16">●</span> `#84cc16` | `radnet` | EPA RadNet | `radnet-ak-anchorage`, `radnet-ak-fairbanks`, `radnet-ak-juneau`, `radnet-birmingham` +136 |
 | <span style="color:#a16207">●</span> `#a16207` | `soil` | 土壤湿度 | `soil-ottawa`, `soil-berlin`, `soil-delhi`, `soil-tokyo` +2 |
 | <span style="color:#f59e0b">●</span> `#f59e0b` | `solar` | 太阳辐照度 | `solar-ottawa`, `solar-berlin`, `solar-delhi`, `solar-tokyo` +2 |
-| <span style="color:#bae6fd">●</span> `#bae6fd` | `snow` | 积雪 | `snotel-335`, `snow-rainier`, `snow-tahoe`, `snow-mammoth` +4 |
+| <span style="color:#bae6fd">●</span> `#bae6fd` | `snow` | 积雪 | `slf-snow-aro2`, `snotel-335`, `snow-rainier`, `snow-tahoe` +16 |
 | <span style="color:#67e8f9">●</span> `#67e8f9` | `sea_ice` | 海冰 | `nsidc-ice-01` |
 | <span style="color:#ef4444">●</span> `#ef4444` | `land_temperature` | 地表温度 | `lst-ottawa`, `lst-berlin`, `lst-delhi`, `lst-tokyo` +2 |
 | <span style="color:#38bdf8">●</span> `#38bdf8` | `aviation` | 航空 METAR | `metar-kjfk-01`, `metar-klga-01`, `metar-kbos-01`, `metar-kord-01` +10 |
