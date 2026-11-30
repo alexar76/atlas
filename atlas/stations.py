@@ -1170,6 +1170,64 @@ for _did, _code, _lat, _lon, _place in (
         "kind": "point", "mode": "live",
     }
 
+# GIOŚ Poland PM2.5 (CC BY 4.0 — Źródło danych: GIOŚ - EKOINFONET)
+for _did, _station, _lat, _lon, _place in (
+    ("pl-aq-warsaw-01", "530", 52.219298, 21.004724, "Warszawa, Al. Niepodległości"),
+    ("pl-aq-krakow-01", "400", 50.057678, 19.926189, "Kraków, Aleja Krasińskiego"),
+    ("pl-aq-wroclaw-01", "117", 51.129378, 17.02925, "Wrocław, wyb. Conrada-Korzeniowskiego"),
+    ("pl-aq-poznan-01", "944", 52.420319, 16.877289, "Poznań, ul. Dąbrowskiego"),
+    ("pl-aq-gdansk-01", "729", 54.353196, 18.635267, "Gdańsk, ul. Powstańców Warszawskich"),
+    ("pl-aq-lodz-01", "295", 51.75805, 19.529786, "Łódź, ul. Czernika"),
+    ("pl-aq-katowice-01", "814", 50.264611, 18.975028, "Katowice, ul. Kossutha"),
+    ("pl-aq-lublin-01", "266", 51.259431, 22.569133, "Lublin, ul. Obywatelska"),
+    ("pl-aq-bialystok-01", "11174", 53.144122, 23.216322, "Białystok, ul. 42 Pułku Piechoty"),
+    ("pl-aq-szczecin-01", "987", 53.432169, 14.5539, "Szczecin, ul. Piłsudskiego"),
+    ("pl-aq-bydgoszcz-01", "156", 53.121764, 17.987906, "Bydgoszcz, Pl. Poznański"),
+    ("pl-aq-gdynia-01", "732", 54.560836, 18.493331, "Gdynia, ul. Porębskiego"),
+    ("pl-aq-czestochowa-01", "798", 50.817217, 19.118997, "Częstochowa, Al. AK/Jana Pawła II"),
+    ("pl-aq-radom-01", "515", 51.399084, 21.147474, "Radom, ul. Tochtermana"),
+    ("pl-aq-torun-01", "208", 53.017628, 18.612808, "Toruń, ul. Przy Kaszowniku"),
+    ("pl-aq-kielce-01", "11195", 50.878998, 20.633692, "Kielce, ul. Targowa"),
+    ("pl-aq-rzeszow-01", "10125", 50.040675, 22.004656, "Rzeszów, Al. Piłsudskiego"),
+    ("pl-aq-bielsko-01", "10158", 49.802075, 19.04861, "Bielsko-Biała, ul. Partyzantów"),
+):
+    STATION_CATALOG[_did] = {
+        "layer": "air", "label": f"GIOŚ {_station}",
+        "capability": "gaia.air.read@v1", "lat": _lat, "lon": _lon,
+        "place": f"{_place} (GIOŚ - EKOINFONET · CC BY 4.0)",
+        "kind": "point", "mode": "live",
+    }
+
+# UBA Germany PM2.5 (dl-de/by-2.0 — Umweltbundesamt mit Daten der Messnetze der Länder und des Bundes)
+for _did, _code, _lat, _lon, _place in (
+    ("de-aq-berlin-01", "DEBE010", 52.5430, 13.3493, "Berlin Wedding"),
+    ("de-aq-hamburg-01", "DEHH008", 53.5641, 9.9679, "Hamburg Sternschanze"),
+    ("de-aq-munich-01", "DEBY039", 48.1545, 11.5547, "München/Lothstraße"),
+    ("de-aq-cologne-01", "DENW053", 51.0193, 6.8846, "Köln-Chorweiler"),
+    ("de-aq-frankfurt-01", "DEHE008", 50.1253, 8.7463, "Frankfurt Ost"),
+    ("de-aq-stuttgart-01", "DEBW013", 48.8088, 9.2297, "Stuttgart-Bad Cannstatt"),
+    ("de-aq-dusseldorf-01", "DENW071", 51.2492, 6.7324, "Düsseldorf-Lörick"),
+    ("de-aq-leipzig-01", "DESN059", 51.3179, 12.2974, "Leipzig-West"),
+    ("de-aq-dresden-01", "DESN092", 51.0361, 13.7302, "Dresden-Winckelmannstr."),
+    ("de-aq-hannover-01", "DENI054", 52.3629, 9.7061, "Hannover"),
+    ("de-aq-nuremberg-01", "DEBY058", 49.4622, 11.0248, "Nürnberg/Muggenhof"),
+    ("de-aq-bremen-01", "DEHB002", 53.0600, 8.9170, "Bremen-Ost"),
+    ("de-aq-essen-01", "DENW024", 51.4965, 6.9810, "Essen-Vogelheim"),
+    ("de-aq-dortmund-01", "DENW008", 51.5369, 7.4574, "Dortmund-Eving"),
+    ("de-aq-bonn-01", "DENW062", 50.7536, 7.0826, "Bonn-Auerberg"),
+    ("de-aq-mainz-01", "DERP009", 49.9950, 8.2740, "Mainz-Zitadelle"),
+    ("de-aq-mannheim-01", "DEBW005", 49.5441, 8.4653, "Mannheim-Nord"),
+    ("de-aq-karlsruhe-01", "DEBW081", 49.0286, 8.3556, "Karlsruhe-Nordwest"),
+    ("de-aq-augsburg-01", "DEBY007", 48.3766, 10.8884, "Augsburg/Bourges-Platz"),
+    ("de-aq-freiburg-01", "DEBW084", 48.0015, 7.8321, "Freiburg"),
+):
+    STATION_CATALOG[_did] = {
+        "layer": "air", "label": f"UBA {_code}",
+        "capability": "gaia.air.read@v1", "lat": _lat, "lon": _lon,
+        "place": f"{_place} (Umweltbundesamt · dl-de/by-2.0)",
+        "kind": "point", "mode": "live",
+    }
+
 # P11 — Iberia / Alps / Taiwan / Baltics / HK AQHI (all kind=point)
 for _did, _code, _lat, _lon, _place, _source in (
     ("aemet-wx-madrid-01", "3195", 40.4117, -3.6781, "Madrid Retiro", "AEMET · Fuente: AEMET"),
@@ -1524,6 +1582,26 @@ for _did, _code, _lat, _lon, _place in (
         "layer": "reservoir", "label": f"USACE {_code}",
         "capability": "gaia.reservoir.read@v1", "lat": _lat, "lon": _lon,
         "place": f"{_place} (USACE CWMS · U.S. PD)", "kind": "point", "mode": "live",
+    }
+
+# USBR RISE west reservoirs — coordinates mirror gaia/devices/live_usbr.py USBR_MESH.
+for _did, _lat, _lon, _place in (
+    ("usbr-mead-01", 36.0163, -114.7374, "Lake Mead, AZ/NV"),
+    ("usbr-powell-01", 37.05778, -111.30332, "Lake Powell, UT/AZ"),
+    ("usbr-shasta-01", 40.718, -122.42, "Shasta Lake, CA"),
+    ("usbr-folsom-01", 38.683, -121.183, "Folsom Lake, CA"),
+    ("usbr-flaming-gorge-01", 40.97789, -109.57304, "Flaming Gorge Reservoir, UT/WY"),
+    ("usbr-navajo-01", 36.85932, -107.53047, "Navajo Reservoir, NM/CO"),
+    ("usbr-elephant-butte-01", 33.22488, -107.17589, "Elephant Butte Reservoir, NM"),
+    ("usbr-blue-mesa-01", 38.46421, -107.22457, "Blue Mesa Reservoir, CO"),
+    ("usbr-trinity-01", 40.801, -122.762, "Trinity Lake, CA"),
+    ("usbr-new-melones-01", 37.9481, -120.525, "New Melones Lake, CA"),
+):
+    STATION_CATALOG[_did] = {
+        "layer": "reservoir", "label": f"USBR {_place}",
+        "capability": "gaia.reservoir.read@v1", "lat": _lat, "lon": _lon,
+        "place": f"{_place} (USBR RISE · U.S. PD; elev/storage ≠ river gauge)",
+        "kind": "point", "mode": "live",
     }
 
 # CAMS-derived atmospheric cells: one device and one map point per coordinate.
@@ -1919,6 +1997,28 @@ def _register_travel_and_alpine_points() -> None:
     for port, lat, lon, name, across in crossings:
         point(f"cbp-wait-{port}", "border_wait", "gaia.border.wait.read@v1", lat, lon,
               f"CBP · {name}", f"{name}, United States–{across} border")
+    # CBSA Canada-bound crossings — coordinates mirror gaia/devices/live_travel.py CBSA_CROSSINGS.
+    cbsa = (
+        ("peace-bridge", 42.91, -78.91, "Peace Bridge"),
+        ("ambassador", 42.31, -83.07, "Ambassador Bridge"),
+        ("blue-water-bridge", 43.00, -82.42, "Blue Water Bridge"),
+        ("rainbow-bridge", 43.09, -79.07, "Rainbow Bridge"),
+        ("queenston-lewiston", 43.15, -79.05, "Queenston-Lewiston Bridge"),
+        ("gordie-howe", 42.30, -83.09, "Gordie Howe International Bridge"),
+        ("windsor-tunnel", 42.32, -83.04, "Windsor and Detroit Tunnel"),
+        ("thousand-islands", 44.34, -76.01, "Thousand Islands Bridge"),
+        ("cornwall", 45.01, -74.72, "Cornwall Traffic Office"),
+        ("sault-ste-marie", 46.51, -84.35, "Sault Ste. Marie"),
+        ("emerson", 49.00, -97.24, "Emerson"),
+        ("coutts", 49.00, -111.96, "Coutts"),
+        ("pacific-highway", 49.00, -122.74, "Pacific Highway"),
+        ("douglas", 49.00, -122.76, "Douglas"),
+        ("abbotsford-huntingdon", 49.00, -122.26, "Abbotsford-Huntingdon"),
+        ("boundary-bay", 49.00, -123.01, "Boundary Bay"),
+    )
+    for slug, lat, lon, name in cbsa:
+        point(f"cbsa-wait-{slug}", "border_wait", "gaia.border.wait.read@v1", lat, lon,
+              f"CBSA · {name}", f"{name}, Canada-bound border")
     for region, lat, lon, name in varsom:
         point(f"varsom-{region}", "avalanche", "gaia.avalanche.read@v1", lat, lon,
               f"Varsom · {name}", f"{name}, Norway")
@@ -1939,6 +2039,8 @@ for _did, _layer, _cap, _lat, _lon, _label, _place, _ttl in (
     ("ndw-ev-charging-01", "ev_charging", "ev.charging", 52.09, 5.12, "NDW DOT-NL", "Netherlands", 60),
     ("bc-wildfire-01", "wildfire_perimeters", "fire.perimeters", 53.7, -126.6,
      "BC Wildfire Service", "British Columbia, Canada", 300),
+    ("nifc-wfigs-01", "wildfire_incidents", "fire.incident", 39.8, -98.5,
+     "NIFC WFIGS current incidents", "United States", 300),
     ("geonet-volcano-01", "volcano", "volcano", -38.0, 176.0, "GeoNet volcanoes", "New Zealand", 300),
     ("noaa-spc-storm-reports-01", "storm_reports", "storm.reports", 38.0, -97.0,
      "NOAA SPC Local Storm Reports", "United States", 300),
@@ -2012,6 +2114,11 @@ LAYER_META: dict[str, dict[str, Any]] = {
         "color": "#f97316", "label": "Wildfire perimeters",
         "labels": {"en": "Wildfire perimeters", "ru": "Периметры природных пожаров",
                    "es": "Perímetros de incendios", "fr": "Périmètres des feux", "zh": "野火边界"},
+    },
+    "wildfire_incidents": {
+        "color": "#ea580c", "label": "US wildfire incidents",
+        "labels": {"en": "US wildfire incidents", "ru": "Пожары США (инциденты)",
+                   "es": "Incendios EE. UU.", "fr": "Incendies USA", "zh": "美国野火事件"},
     },
     "pollen": {
         "color": "#fde047", "label": "Measured pollen",

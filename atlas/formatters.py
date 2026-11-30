@@ -420,6 +420,7 @@ LAYER_BLURB: dict[str, str] = {
     "marine": "Wave height and sea-surface temperature — NDBC buoy or Open-Meteo Marine.",
     "ev_charging": "NDW DOT-NL charging connector availability (CC0 1.0).",
     "wildfire_perimeters": "BC Wildfire Service incident status and reported outlines.",
+    "wildfire_incidents": "NIFC WFIGS current US wildfire incident points (not FIRMS hotspots).",
     "pollen": "MeteoSwiss automatic station measurements of airborne pollen (CC BY 4.0).",
     "storm_reports": "NOAA SPC preliminary local reports of tornadoes, hail and wind.",
     "volcanic_ash": "NOAA Washington VAAC volcanic ash advisory geometry. Consult the official briefing for flight decisions.",
@@ -606,6 +607,14 @@ def headline(layer: str, values: dict[str, Any]) -> str:
         if layer == "wildfire_perimeters":
             area = _fmt_num(values.get("area_ha"), digits=3)
             return f"Reported area {area} ha" if area is not None else "Wildfire incident"
+        if layer == "wildfire_incidents":
+            area = _fmt_num(values.get("area_ha"), digits=1)
+            contained = _fmt_num(values.get("percent_contained"), digits=0)
+            if area is not None and contained is not None:
+                return f"{area} ha · {contained}% contained"
+            if area is not None:
+                return f"Incident {area} ha"
+            return "US wildfire incident"
         if layer == "fire_hotspots":
             brightness = _fmt_num(values.get("brightness_k"), digits=1)
             return f"Brightness {brightness} K" if brightness is not None else "Satellite thermal detection"

@@ -90,8 +90,9 @@ def well_known() -> dict[str, Any]:
         "payment": _payment_terms(),
         "description": (
             "Planetary MapLibre sensor map over GAIA relays, plus composite Hub SKUs: "
-            "watchbox check, wildfire+weather desk note, cross-layer situation briefs, "
-            "nearest LIVE pin by lat/lon, and exact reads for every clickable point_id. "
+            "watchbox check, wildfire+weather desk note, border wait brief, wildfire-near-point, "
+            "cross-layer situation briefs, nearest LIVE pin by lat/lon, and exact reads for "
+            "every clickable point_id. "
             "GNSS integrity fields answer point, bbox and route queries with explicit "
             "inventory/derived/reported-interference claim classes. "
             "LIVE only with provenance; refuse when coverage is empty."

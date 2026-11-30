@@ -1,8 +1,9 @@
-"""Hazard products: smoke operations, fire weather and the situation brief."""
+"""Hazard and travel desk products: smoke, fire weather, situation brief, border wait, wildfire near."""
 
 from __future__ import annotations
 
 import math
+import time
 from typing import Any
 
 from ..geo import utc_now
@@ -11,6 +12,16 @@ from ..stations import LAYER_META
 
 # NOAA HMS analysis area: North America (Alaska and Canada to Mexico, Central America, Caribbean).
 _HMS_SOUTH, _HMS_NORTH, _HMS_WEST, _HMS_EAST = 5.0, 84.0, -170.0, -50.0
+
+# Border wait desk — tabular passenger thresholds (minutes). Not a forecast.
+_BORDER_GO_NOW_MAX = 20.0
+_BORDER_CONSIDER_MAX = 45.0
+_BORDER_DEFAULT_ALT_KM = 100.0
+_BORDER_MAX_ALT_KM = 500.0
+_ACRE_TO_HA = 0.40468564224
+_FIRE_NEAR_DEFAULT_KM = 50.0
+_FIRE_NEAR_MAX_KM = 250.0
+_FIRE_ACTIVE_CLOSE_KM = 25.0
 
 
 def smoke_operations(
@@ -636,6 +647,522 @@ def situation_brief(data: dict[str, Any], stations: list[dict[str, Any]]) -> dic
         "live_count": len(live),
     }
     payload["receipt"] = products.make_receipt(payload, capability_id="atlas.situation.brief@v1")
+    return payload
+
+
+def _border_direction(device_id: str) -> str | None:
+    sid = str(device_id or "")
+    if sid.startswith("cbp-wait-"):
+        return "us_bound"
+    if sid.startswith("cbsa-wait-"):
+        return "canada_bound"
+    return None
+
+
+def _border_direction_preference(raw: Any) -> str | None:
+    text = str(raw or "").strip().lower().replace("-", "_").replace(" ", "_")
+    if not text:
+        return None
+    if text in {"us", "usa", "us_bound", "into_us", "cbp", "united_states"}:
+        return "us_bound"
+    if text in {"ca", "canada", "canada_bound", "into_canada", "cbsa"}:
+        return "canada_bound"
+    return None
+
+
+def _border_age_sec(station: dict[str, Any], *, now: float | None = None) -> float | None:
+    values = station.get("values") if isinstance(station.get("values"), dict) else {}
+    published = values.get("source_published_unix")
+    if not isinstance(published, (int, float)):
+        return None
+    age = float((now if now is not None else time.time()) - float(published))
+    return round(age, 1) if age >= 0 else None
+
+
+def _border_wait_minutes(values: dict[str, Any], key: str) -> float | None:
+    raw = values.get(key)
+    if isinstance(raw, (int, float)) and math.isfinite(float(raw)) and 0 <= float(raw) <= 1440:
+        return float(raw)
+    return None
+
+
+def _border_verdict(
+    *,
+    port_open: float | None,
+    passenger_min: float | None,
+    commercial_min: float | None,
+) -> str:
+    if port_open == 0:
+        return "try_alt"
+    decision = passenger_min if passenger_min is not None else commercial_min
+    if decision is None:
+        return "unknown"
+    if decision <= _BORDER_GO_NOW_MAX:
+        return "go_now"
+    if decision <= _BORDER_CONSIDER_MAX:
+        return "consider_wait"
+    return "try_alt"
+
+
+def _border_live_pins(stations: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for station in stations:
+        if not isinstance(station, dict):
+            continue
+        if station.get("layer") != "border_wait":
+            continue
+        if not station.get("live"):
+            continue
+        values = station.get("values") if isinstance(station.get("values"), dict) else {}
+        if not values:
+            continue
+        if _border_direction(str(station.get("id") or "")) is None:
+            continue
+        out.append(station)
+    return out
+
+
+def _border_row(
+    station: dict[str, Any],
+    *,
+    distance_km: float | None = None,
+    now: float | None = None,
+) -> dict[str, Any]:
+    values = station.get("values") if isinstance(station.get("values"), dict) else {}
+    device_id = str(station.get("id") or "")
+    direction = _border_direction(device_id) or "unknown"
+    passenger_min = _border_wait_minutes(values, "passenger_delay_min")
+    commercial_min = _border_wait_minutes(values, "commercial_delay_min")
+    port_open = values.get("port_open")
+    port_open_f = float(port_open) if isinstance(port_open, (int, float)) else None
+    lanes: dict[str, Any] | None = None
+    if direction == "us_bound":
+        lanes = {}
+        for key in (
+            "passenger_lanes_open",
+            "commercial_lanes_open",
+            "pedestrian_lanes_open",
+            "pedestrian_delay_min",
+        ):
+            if isinstance(values.get(key), (int, float)):
+                lanes[key] = values[key]
+        if not lanes:
+            lanes = None
+    honesty = (
+        "CBP estimated waits for traffic entering the United States; map position approximate."
+        if direction == "us_bound"
+        else "CBSA estimated waits for traffic entering Canada only; U.S.-bound columns unused; no lane counts."
+    )
+    row: dict[str, Any] = {
+        "crossing_id": device_id,
+        "direction": direction,
+        "label": station.get("label") or station.get("place") or device_id,
+        "place": station.get("place"),
+        "lat": station.get("lat"),
+        "lon": station.get("lon"),
+        "passenger_min": passenger_min,
+        "commercial_min": commercial_min,
+        "port_open": port_open_f,
+        "lanes": lanes,
+        "age_sec": _border_age_sec(station, now=now),
+        "verdict": _border_verdict(
+            port_open=port_open_f,
+            passenger_min=passenger_min,
+            commercial_min=commercial_min,
+        ),
+        "honesty": honesty,
+        "source": station.get("source"),
+    }
+    if distance_km is not None:
+        row["distance_km"] = round(distance_km, 1)
+    return row
+
+
+def border_wait_brief(data: dict[str, Any], stations: list[dict[str, Any]]) -> dict[str, Any]:
+    """``atlas.border.wait.brief@v1`` — CBP/CBSA wait desk with tabular verdict."""
+    crossing_id = str(data.get("crossing_id") or data.get("device_id") or "").strip()
+    point = products._parse_query_point(data)
+    direction_pref = _border_direction_preference(data.get("direction") or data.get("direction_preference"))
+    try:
+        max_alt_km = float(
+            _BORDER_DEFAULT_ALT_KM if data.get("max_alt_km") is None else data.get("max_alt_km")
+        )
+    except (TypeError, ValueError):
+        max_alt_km = _BORDER_DEFAULT_ALT_KM
+    max_alt_km = max(1.0, min(max_alt_km, _BORDER_MAX_ALT_KM))
+
+    query: dict[str, Any] = {
+        "crossing_id": crossing_id or None,
+        "direction": direction_pref,
+        "max_alt_km": max_alt_km,
+    }
+    if point is not None:
+        query["lat"], query["lon"] = point
+
+    if not crossing_id and point is None:
+        return {
+            "ok": False,
+            "capability_id": "atlas.border.wait.brief@v1",
+            "refuse_reason": "crossing_id or lat/lon required",
+            "query": query,
+        }
+
+    live = _border_live_pins(stations)
+    if direction_pref is not None:
+        live = [s for s in live if _border_direction(str(s.get("id") or "")) == direction_pref]
+    if not live:
+        return {
+            "ok": False,
+            "capability_id": "atlas.border.wait.brief@v1",
+            "refuse_reason": (
+                "no LIVE CBP/CBSA border wait readings"
+                + (f" for direction={direction_pref}" if direction_pref else "")
+                + "; refuse rather than invent a green crossing"
+            ),
+            "query": query,
+        }
+
+    now = time.time()
+    primary: dict[str, Any] | None = None
+    primary_km: float | None = None
+
+    if crossing_id:
+        for station in live:
+            if str(station.get("id") or "") == crossing_id:
+                primary = station
+                if point is not None:
+                    try:
+                        primary_km = products._haversine_km(
+                            point[0], point[1], float(station["lat"]), float(station["lon"])
+                        )
+                    except (TypeError, ValueError, KeyError):
+                        primary_km = None
+                break
+        if primary is None:
+            return {
+                "ok": False,
+                "capability_id": "atlas.border.wait.brief@v1",
+                "refuse_reason": f"crossing_id {crossing_id} has no LIVE border wait reading",
+                "query": query,
+            }
+    else:
+        assert point is not None
+        for station in live:
+            try:
+                lat, lon = float(station["lat"]), float(station["lon"])
+            except (TypeError, ValueError, KeyError):
+                continue
+            dist = products._haversine_km(point[0], point[1], lat, lon)
+            if primary is None or primary_km is None or dist < primary_km:
+                primary = station
+                primary_km = dist
+        if primary is None:
+            return {
+                "ok": False,
+                "capability_id": "atlas.border.wait.brief@v1",
+                "refuse_reason": "no LIVE border wait pin near query point",
+                "query": query,
+            }
+
+    primary_row = _border_row(primary, distance_km=primary_km, now=now)
+    try:
+        plat, plon = float(primary["lat"]), float(primary["lon"])
+    except (TypeError, ValueError, KeyError):
+        return {
+            "ok": False,
+            "capability_id": "atlas.border.wait.brief@v1",
+            "refuse_reason": "selected crossing missing coordinates",
+            "query": query,
+        }
+
+    alts: list[dict[str, Any]] = []
+    for station in live:
+        sid = str(station.get("id") or "")
+        if sid == primary_row["crossing_id"]:
+            continue
+        if _border_direction(sid) != primary_row["direction"]:
+            # Alternatives stay same-bound; CBP and CBSA answer different questions.
+            continue
+        try:
+            dist = products._haversine_km(plat, plon, float(station["lat"]), float(station["lon"]))
+        except (TypeError, ValueError, KeyError):
+            continue
+        if dist > max_alt_km:
+            continue
+        alts.append(_border_row(station, distance_km=dist, now=now))
+    alts.sort(
+        key=lambda row: (
+            float("inf") if row.get("passenger_min") is None else float(row["passenger_min"]),
+            float(row.get("distance_km") or 0.0),
+            str(row.get("crossing_id") or ""),
+        )
+    )
+    alts = alts[:8]
+
+    sources = []
+    for row in (primary_row, *alts):
+        src = row.get("source")
+        if isinstance(src, str) and src and src not in sources:
+            sources.append(src)
+
+    payload: dict[str, Any] = {
+        "ok": True,
+        "capability_id": "atlas.border.wait.brief@v1",
+        "sku": "atlas.border.wait.brief@v1",
+        "generated_at": utc_now(),
+        "query": query,
+        "crossing_id": primary_row["crossing_id"],
+        "direction": primary_row["direction"],
+        "passenger_min": primary_row["passenger_min"],
+        "commercial_min": primary_row["commercial_min"],
+        "lanes": primary_row["lanes"],
+        "port_open": primary_row["port_open"],
+        "age_sec": primary_row["age_sec"],
+        "verdict": primary_row["verdict"],
+        "distance_km": primary_row.get("distance_km"),
+        "label": primary_row["label"],
+        "place": primary_row["place"],
+        "alts": [
+            {
+                "crossing_id": alt["crossing_id"],
+                "direction": alt["direction"],
+                "passenger_min": alt["passenger_min"],
+                "commercial_min": alt["commercial_min"],
+                "lanes": alt["lanes"],
+                "age_sec": alt["age_sec"],
+                "verdict": alt["verdict"],
+                "distance_km": alt["distance_km"],
+                "label": alt["label"],
+            }
+            for alt in alts
+        ],
+        "sources": sources,
+        "limitations": [
+            "CBP waits are U.S.-bound only; CBSA waits are Canada-bound only — never merge them into one queue.",
+            "CBSA publishes no lane counts; a null lane field is honesty, not a closed lane.",
+            "Delays are agency estimates at approximate map positions; not a crossing order or ETA guarantee.",
+            "Verdict uses fixed passenger (else commercial) minute thresholds: "
+            f"go_now ≤{_BORDER_GO_NOW_MAX:.0f}, consider_wait ≤{_BORDER_CONSIDER_MAX:.0f}, else try_alt.",
+        ],
+        "summary": (
+            f"{primary_row['label']}: {primary_row['direction']} "
+            f"passenger_min={primary_row['passenger_min']}, "
+            f"commercial_min={primary_row['commercial_min']}, "
+            f"verdict={primary_row['verdict']}."
+        ),
+    }
+    payload["receipt"] = products.make_receipt(payload, capability_id="atlas.border.wait.brief@v1")
+    products.remember_receipt(payload["receipt"])
+    payload["receipt_url"], payload["verifier_url"] = products._receipt_links(payload["receipt"])
+    return payload
+
+
+def _fire_radius_km(data: dict[str, Any]) -> float | None:
+    raw = data.get("radius_km")
+    if raw is None:
+        return _FIRE_NEAR_DEFAULT_KM
+    try:
+        radius = float(raw)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(radius) or radius <= 0:
+        return None
+    return max(1.0, min(radius, _FIRE_NEAR_MAX_KM))
+
+
+def _incident_acres(values: dict[str, Any]) -> float | None:
+    """NIFC stores hectares; the desk answers in acres as published by WFIGS."""
+    if isinstance(values.get("acres"), (int, float)) and float(values["acres"]) >= 0:
+        return round(float(values["acres"]), 1)
+    area_ha = values.get("area_ha")
+    if isinstance(area_ha, (int, float)) and float(area_ha) >= 0:
+        return round(float(area_ha) / _ACRE_TO_HA, 1)
+    return None
+
+
+def _fire_risk_band(incidents: list[dict[str, Any]]) -> str:
+    if not incidents:
+        return "none"
+    closest = min(float(row["distance_km"]) for row in incidents)
+    if closest <= _FIRE_ACTIVE_CLOSE_KM:
+        return "active_close"
+    return "nearby"
+
+
+def fire_incident_near(data: dict[str, Any], stations: list[dict[str, Any]]) -> dict[str, Any]:
+    """``atlas.fire.incident.near@v1`` — NIFC incidents near a point (not FIRMS)."""
+    point = products._parse_query_point(data)
+    radius_km = _fire_radius_km(data)
+    include_colocated = bool(data.get("include_colocated") or data.get("include_colocated_counts"))
+    try:
+        limit = int(data.get("limit") or 24)
+    except (TypeError, ValueError):
+        limit = 24
+    limit = max(1, min(limit, 80))
+
+    if point is None:
+        return {
+            "ok": False,
+            "capability_id": "atlas.fire.incident.near@v1",
+            "refuse_reason": "lat and lon are required",
+        }
+    if radius_km is None:
+        return {
+            "ok": False,
+            "capability_id": "atlas.fire.incident.near@v1",
+            "refuse_reason": "radius_km must be a positive number",
+            "query": {"lat": point[0], "lon": point[1]},
+        }
+
+    lat, lon = point
+    query = {
+        "lat": lat,
+        "lon": lon,
+        "radius_km": radius_km,
+        "include_colocated": include_colocated,
+        "limit": limit,
+    }
+
+    live_incidents = [
+        station
+        for station in stations
+        if isinstance(station, dict)
+        and station.get("layer") == "wildfire_incidents"
+        and station.get("live")
+        and station.get("online") is not False
+        and (station.get("values") or station.get("has_reading"))
+    ]
+    if not live_incidents:
+        return {
+            "ok": False,
+            "capability_id": "atlas.fire.incident.near@v1",
+            "refuse_reason": (
+                "NIFC WFIGS wildfire incident feed offline or stale; "
+                "refuse rather than report no fire"
+            ),
+            "query": query,
+            "limitations": [
+                "NIFC current incidents are not FIRMS satellite hotspots and not BC Wildfire perimeters.",
+            ],
+        }
+
+    incidents: list[dict[str, Any]] = []
+    for station in live_incidents:
+        if str(station.get("id") or "") == "nifc-wfigs-01":
+            # Cluster parent is inventory evidence, not a distance-ranked incident.
+            continue
+        try:
+            slat, slon = float(station["lat"]), float(station["lon"])
+        except (TypeError, ValueError, KeyError):
+            continue
+        dist = products._haversine_km(lat, lon, slat, slon)
+        if dist > radius_km:
+            continue
+        values = station.get("values") if isinstance(station.get("values"), dict) else {}
+        contained = values.get("percent_contained")
+        contained_f = (
+            float(contained)
+            if isinstance(contained, (int, float)) and 0 <= float(contained) <= 100
+            else None
+        )
+        incidents.append(
+            {
+                "event_id": station.get("event_id") or values.get("event_id"),
+                "name": station.get("title") or station.get("label") or station.get("id"),
+                "acres": _incident_acres(values),
+                "area_ha": values.get("area_ha"),
+                "percent_contained": contained_f,
+                "distance_km": round(dist, 1),
+                "lat": slat,
+                "lon": slon,
+                "state": station.get("state") or values.get("state"),
+                "claim_class": station.get("claim_class") or values.get("claim_class"),
+                "source": station.get("source"),
+            }
+        )
+    incidents.sort(key=lambda row: (float(row["distance_km"]), str(row.get("event_id") or "")))
+    incidents = incidents[:limit]
+
+    colocated: dict[str, Any] | None = None
+    if include_colocated:
+        counts = {"firms": 0, "effis": 0, "smoke": 0}
+        for station in stations:
+            if not isinstance(station, dict) or not station.get("live"):
+                continue
+            layer = str(station.get("layer") or "")
+            if layer not in {"fire", "effis", "smoke"}:
+                continue
+            try:
+                slat, slon = float(station["lat"]), float(station["lon"])
+            except (TypeError, ValueError, KeyError):
+                continue
+            if products._haversine_km(lat, lon, slat, slon) > radius_km:
+                continue
+            if layer == "fire":
+                counts["firms"] += 1
+            elif layer == "effis":
+                counts["effis"] += 1
+            else:
+                counts["smoke"] += 1
+        colocated = {
+            **counts,
+            "note": (
+                "Optional colocated counts only; FIRMS/EFFIS/HMS are not NIFC incidents "
+                "and are listed separately."
+            ),
+        }
+
+    sources: list[str] = []
+    for station in live_incidents:
+        src = station.get("source")
+        if isinstance(src, str) and src and src not in sources:
+            sources.append(src)
+    for row in incidents:
+        src = row.get("source")
+        if isinstance(src, str) and src and src not in sources:
+            sources.append(src)
+
+    risk_band = _fire_risk_band(incidents)
+    payload: dict[str, Any] = {
+        "ok": True,
+        "capability_id": "atlas.fire.incident.near@v1",
+        "sku": "atlas.fire.incident.near@v1",
+        "generated_at": utc_now(),
+        "query": query,
+        "risk_band": risk_band,
+        "incident_count": len(incidents),
+        "incidents": [
+            {
+                "event_id": row.get("event_id"),
+                "name": row.get("name"),
+                "acres": row.get("acres"),
+                "percent_contained": row.get("percent_contained"),
+                "distance_km": row.get("distance_km"),
+                "lat": row.get("lat"),
+                "lon": row.get("lon"),
+                "state": row.get("state"),
+            }
+            for row in incidents
+        ],
+        "sources": sources,
+        "limitations": [
+            "NIFC WFIGS current incidents are published dispatch points — not FIRMS hotspots, "
+            "not EFFIS polygons, and not BC Wildfire perimeters.",
+            "Size and percent contained are the incident's own report; absent fields stay null.",
+            "risk_band uses distance only (active_close ≤ "
+            f"{_FIRE_ACTIVE_CLOSE_KM:.0f} km, nearby otherwise, none if empty) — "
+            "not a forecast, perimeter, or evacuation order.",
+        ],
+        "summary": (
+            f"{len(incidents)} NIFC incident(s) within {radius_km:.0f} km of "
+            f"{lat:.4f},{lon:.4f}; risk_band={risk_band}."
+        ),
+    }
+    if colocated is not None:
+        payload["colocated_counts"] = colocated
+    payload["receipt"] = products.make_receipt(payload, capability_id="atlas.fire.incident.near@v1")
+    products.remember_receipt(payload["receipt"])
+    payload["receipt_url"], payload["verifier_url"] = products._receipt_links(payload["receipt"])
     return payload
 
 

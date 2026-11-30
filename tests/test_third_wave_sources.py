@@ -88,3 +88,37 @@ async def test_regional_queries_use_separate_cache_keys_and_reuse_identical_requ
     assert len(calls) == 2
     assert first == duplicate and first != second
     assert await aggregator._regional_viewport("ev_charging", (-180, -90, 180, 90), force=False) == (None, False)
+
+
+@pytest.mark.asyncio
+async def test_fresh_nifc_viewport_point_opens_its_own_http_card(monkeypatch):
+    import httpx
+    from atlas import main
+
+    agg = Aggregator()
+    monkeypatch.setattr(main, "aggregator", agg)
+    end = (datetime.now(UTC) + timedelta(minutes=10)).isoformat()
+    parent = {"id": "nifc-wfigs-01", "layer": "wildfire_incidents", "online": True,
+              "hotspots": [{"event_id": "2026-AK-00001", "title": "Creek Fire", "area_ha": 8.5,
+                            "latitude": 64.1, "longitude": -148.5, "valid_until": end}]}
+    pin, = expand_map_objects([parent])
+    agg._remember_map_points([pin])
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app),
+                                 base_url="http://atlas.test") as client:
+        response = await client.get(f"/api/v1/stations/{pin['id']}", params={"brief": 1})
+    assert response.status_code == 200
+    card = response.json()
+    assert card["id"] == pin["id"]
+    assert card["layer"] == "wildfire_incidents"
+    assert card["values"]["area_ha"] == 8.5
+
+
+@pytest.mark.parametrize(("device_id", "ttl"), [
+    ("de-aq-berlin-01", 6 * 3600), ("pl-aq-warsaw-01", 6 * 3600), ("usbr-mead-01", 72 * 3600),
+])
+def test_fixed_station_cache_expires_on_observation_time(device_id, ttl):
+    from atlas.map_objects import without_expired_source_reading
+
+    station = {"id": device_id, "online": True, "values": {"observation_unix": 1_000_000}}
+    assert without_expired_source_reading(station, now=1_000_000 + ttl - 1)["online"]
+    assert not without_expired_source_reading(station, now=1_000_000 + ttl)["online"]

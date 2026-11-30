@@ -466,6 +466,157 @@ PRODUCT_CAPS: list[dict[str, Any]] = [
         "product_id": "atlas.products",
     },
     {
+        "capability_id": "atlas.border.wait.brief@v1",
+        "name": "atlas.border.wait.brief@v1",
+        "description": (
+            "Border Wait Brief: CBP (U.S.-bound) and/or CBSA (Canada-bound) estimated waits "
+            "for a crossing_id or nearest lat/lon corridor. Returns passenger/commercial "
+            "minutes, CBP lanes when published, age_sec, tabular verdict "
+            "(go_now / consider_wait / try_alt / unknown), nearby same-direction alts, and "
+            "source provenance. Fail-closed when LIVE waits are missing — never invents a "
+            "green crossing. Not a crossing order or ETA guarantee."
+        ),
+        "price_per_call_usd": 0.07,
+        "p50_latency_ms": 180,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "crossing_id": {
+                    "type": "string",
+                    "description": "GAIA/ATLAS device id such as cbp-wait-090101 or cbsa-wait-peace-bridge",
+                },
+                "device_id": {
+                    "type": "string",
+                    "description": "Alias of crossing_id",
+                },
+                "lat": {"type": "number", "minimum": -90, "maximum": 90},
+                "lon": {"type": "number", "minimum": -180, "maximum": 180},
+                "direction": {
+                    "type": "string",
+                    "description": "Optional preference: us_bound / canada_bound (aliases: us, cbp, canada, cbsa)",
+                },
+                "direction_preference": {"type": "string"},
+                "max_alt_km": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 500,
+                    "description": "Radius for same-direction alternative crossings (default 100)",
+                },
+            },
+            "anyOf": [
+                {"required": ["crossing_id"]},
+                {"required": ["device_id"]},
+                {"required": ["lat", "lon"]},
+            ],
+        },
+        "output_schema": {
+            "type": "object",
+            "description": (
+                "Border wait desk brief. On refusal: ok=false, capability_id, refuse_reason "
+                "(plus echoed query)."
+            ),
+            "required": ["ok"],
+            "properties": {
+                "ok": {"type": "boolean"},
+                "capability_id": {"type": "string"},
+                "sku": {"type": "string"},
+                "generated_at": {"type": "string", "format": "date-time"},
+                "receipt": _RECEIPT_OUT,
+                "receipt_url": {"type": ["string", "null"]},
+                "verifier_url": {"type": ["string", "null"]},
+                "refuse_reason": {"type": "string"},
+                "query": {"type": "object"},
+                "crossing_id": {"type": "string"},
+                "direction": {
+                    "type": "string",
+                    "enum": ["us_bound", "canada_bound", "unknown"],
+                },
+                "passenger_min": {"type": ["number", "null"]},
+                "commercial_min": {"type": ["number", "null"]},
+                "lanes": {"type": ["object", "null"]},
+                "port_open": {"type": ["number", "null"]},
+                "age_sec": {"type": ["number", "null"]},
+                "verdict": {
+                    "type": "string",
+                    "enum": ["go_now", "consider_wait", "try_alt", "unknown"],
+                },
+                "distance_km": {"type": ["number", "null"]},
+                "label": {"type": "string"},
+                "place": {"type": ["string", "null"]},
+                "alts": {"type": "array", "items": {"type": "object"}},
+                "sources": {"type": "array", "items": {"type": "string"}},
+                "limitations": {"type": "array", "items": {"type": "string"}},
+                "summary": {"type": "string"},
+            },
+        },
+        "product_id": "atlas.products",
+    },
+    {
+        "capability_id": "atlas.fire.incident.near@v1",
+        "name": "atlas.fire.incident.near@v1",
+        "description": (
+            "Wildfire Near Point: NIFC WFIGS current U.S. wildfire incidents within radius_km "
+            "of a lat/lon — name, acres, percent_contained, distance_km, and risk_band "
+            "(none / nearby / active_close). Not FIRMS hotspots and not BC Wildfire perimeters. "
+            "Optional colocated FIRMS/EFFIS/HMS counts stay in a separate list. Refuses when "
+            "the NIFC feed is offline rather than claiming no fire."
+        ),
+        "price_per_call_usd": 0.09,
+        "p50_latency_ms": 250,
+        "input_schema": {
+            "type": "object",
+            "required": ["lat", "lon"],
+            "properties": {
+                "lat": {"type": "number", "minimum": -90, "maximum": 90},
+                "lon": {"type": "number", "minimum": -180, "maximum": 180},
+                "radius_km": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 250,
+                    "description": "Search radius in km (default 50)",
+                },
+                "limit": {"type": "integer", "minimum": 1, "maximum": 80},
+                "include_colocated": {
+                    "type": "boolean",
+                    "description": "When true, also count LIVE FIRMS/EFFIS/HMS pins in the same radius",
+                },
+                "include_colocated_counts": {
+                    "type": "boolean",
+                    "description": "Alias of include_colocated",
+                },
+            },
+        },
+        "output_schema": {
+            "type": "object",
+            "description": (
+                "NIFC incidents near a point. On refusal: ok=false, capability_id, refuse_reason."
+            ),
+            "required": ["ok"],
+            "properties": {
+                "ok": {"type": "boolean"},
+                "capability_id": {"type": "string"},
+                "sku": {"type": "string"},
+                "generated_at": {"type": "string", "format": "date-time"},
+                "receipt": _RECEIPT_OUT,
+                "receipt_url": {"type": ["string", "null"]},
+                "verifier_url": {"type": ["string", "null"]},
+                "refuse_reason": {"type": "string"},
+                "query": {"type": "object"},
+                "risk_band": {
+                    "type": "string",
+                    "enum": ["none", "nearby", "active_close"],
+                },
+                "incident_count": {"type": "integer", "minimum": 0},
+                "incidents": {"type": "array", "items": {"type": "object"}},
+                "colocated_counts": {"type": "object"},
+                "sources": {"type": "array", "items": {"type": "string"}},
+                "limitations": {"type": "array", "items": {"type": "string"}},
+                "summary": {"type": "string"},
+            },
+        },
+        "product_id": "atlas.products",
+    },
+    {
         "capability_id": "atlas.situation.brief@v1",
         "name": "atlas.situation.brief@v1",
         "description": (

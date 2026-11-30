@@ -363,6 +363,7 @@
     bikeshare: false,
     ev_charging: false,
     wildfire_perimeters: false,
+    wildfire_incidents: false,
     pollen: false,
     storm_reports: false,
     volcanic_ash: false,

@@ -8,7 +8,7 @@ Esta leyenda se genera desde `atlas.stations.LAYER_META` y `STATION_CATALOG`; no
 
 El color identifica la capa, no la gravedad ni la salud del sensor. Algunas capas relacionadas comparten color intencionadamente; se distinguen por la clave y el filtro de capa. Los estados LIVE/SIM y la disponibilidad se muestran por separado.
 
-El catálogo define actualmente 70 capas y 1137 dispositivos configurados. Las fuentes densas y de eventos pueden crear puntos de lectura adicionales en ejecución.
+El catálogo define actualmente 71 capas y 1202 dispositivos configurados. Las fuentes densas y de eventos pueden crear puntos de lectura adicionales en ejecución.
 
 El mapa completo también ofrece **Imágenes de radar de NOAA**, un ráster de reflectividad NOAA/NWS MRMS fuera del recuento de capas de datos. La fila `radar` muestra el estado de las estaciones NEXRAD.
 
@@ -18,10 +18,11 @@ En `flood`, `usgs-rtfi-01` identifica puntos evaluados donde se ha superado prov
 |---|---|---|---|
 | <span style="color:#fb923c">●</span> `#fb923c` | `fuel_price` | Precios de combustible | `fr-fuel-paris`, `fr-fuel-lyon`, `fr-fuel-marseille`, `fr-fuel-toulouse` +8 |
 | <span style="color:#c084fc">●</span> `#c084fc` | `airport_status` | Demoras en aeropuertos | `faa-status-atl`, `faa-status-aus`, `faa-status-bna`, `faa-status-bos` +26 |
-| <span style="color:#facc15">●</span> `#facc15` | `border_wait` | Esperas en frontera | `cbp-wait-250401`, `cbp-wait-250601`, `cbp-wait-250302`, `cbp-wait-260401` +10 |
+| <span style="color:#facc15">●</span> `#facc15` | `border_wait` | Esperas en frontera | `cbsa-wait-peace-bridge`, `cbp-wait-250401`, `cbp-wait-250601`, `cbp-wait-250302` +26 |
 | <span style="color:#f87171">●</span> `#f87171` | `avalanche` | Peligro de aludes | `varsom-3003`, `varsom-3010`, `varsom-3011`, `varsom-3014` +21 |
 | <span style="color:#bef264">●</span> `#bef264` | `ev_charging` | Recarga de vehículos eléctricos | `ndw-ev-charging-01` |
 | <span style="color:#f97316">●</span> `#f97316` | `wildfire_perimeters` | Perímetros de incendios | `bc-wildfire-01` |
+| <span style="color:#ea580c">●</span> `#ea580c` | `wildfire_incidents` | Incendios EE. UU. | `nifc-wfigs-01` |
 | <span style="color:#fde047">●</span> `#fde047` | `pollen` | Polen medido | `ch-pollen-pbe`, `ch-pollen-pbs`, `ch-pollen-pbu`, `ch-pollen-pcf` +11 |
 | <span style="color:#7dd3fc">●</span> `#7dd3fc` | `storm_reports` | Avisos de tormentas observadas | `noaa-spc-storm-reports-01` |
 | <span style="color:#c4b5fd">●</span> `#c4b5fd` | `volcanic_ash` | Ceniza volcánica | `noaa-vaac-ash-01` |
@@ -34,7 +35,7 @@ En `flood`, `usgs-rtfi-01` identifica puntos evaluados donde se ha superado prov
 | <span style="color:#c084fc">●</span> `#c084fc` | `smoke_forecast` | Pronóstico de humo | `eccc-smoke-seattle`, `eccc-smoke-toronto`, `eccc-smoke-calgary` |
 | <span style="color:#f472b6">●</span> `#f472b6` | `hf_absorption` | Absorción de radio HF | `swpc-drap-01` |
 | <span style="color:#3dd6c6">●</span> `#3dd6c6` | `weather` | Clima | `at-wx-wien-01`, `lt-wx-vilnius-01`, `lv-wx-riga-01`, `jp-wx-tokyo-01`, `cz-wx-praha-01`, `kr-wx-seoul-01` +265 |
-| <span style="color:#7ec8ff">●</span> `#7ec8ff` | `air` | Aire | `hk-aqhi-centralwestern-01`, `sg-psi-central-01`, `be-aq-brussels-01`, `aurn-01` +122 |
+| <span style="color:#7ec8ff">●</span> `#7ec8ff` | `air` | Aire | `pl-aq-warsaw-01`, `de-aq-berlin-01`, `hk-aqhi-centralwestern-01`, `sg-psi-central-01` +160 |
 | <span style="color:#4ea8de">●</span> `#4ea8de` | `tide` | Marea | `kartverket-tide-bgo`, `geonet-coastal-auct`, `ea-tide-e70039`, `uhslc-01` +29 |
 | <span style="color:#38bdf8">●</span> `#38bdf8` | `river` | Ríos | `arso-river-1060`, `chmi-river-042000`, `lt-hydro-kaunas-01`, `lv-hydro-riga-01`, `ie-river-athlone-01` +169 |
 | <span style="color:#22d3ee">●</span> `#22d3ee` | `river_forecast` | Previsión del nivel de los ríos | `nwps-pttp1`, `nwps-rmdv2`, `nwps-vckm6`, `nwps-dlrt2` |
@@ -79,7 +80,7 @@ En `flood`, `usgs-rtfi-01` identifica puntos evaluados donde se ha superado prov
 | <span style="color:#f59e0b">●</span> `#f59e0b` | `road` | Clima vial | `fintraffic-road-01` |
 | <span style="color:#64748b">●</span> `#64748b` | `rail` | Tráfico ferroviario | `entur-rail-vyg-01`, `fintraffic-rail-01` |
 | <span style="color:#d97706">●</span> `#d97706` | `drought` | Sequía | `usdm-01` |
-| <span style="color:#0284c7">●</span> `#0284c7` | `reservoir` | Reservoirs | `usace-keys-01`, `usace-pine-01`, `usace-deni-01`, `usace-huds-01` |
+| <span style="color:#0284c7">●</span> `#0284c7` | `reservoir` | Reservoirs | `usbr-mead-01`, `usace-keys-01`, `usace-pine-01`, `usace-deni-01` +10 |
 | <span style="color:#facc15">●</span> `#facc15` | `uv` | UV forecast | `epa-uv-01` |
 | <span style="color:#fb923c">●</span> `#fb923c` | `road_events` | Avisos viales | `toronto-road-restrictions-01`, `ndw-road-srti-01`, `fintraffic-road-announcements-01`, `fintraffic-roadworks-01` +1 |
 | <span style="color:#a78bfa">●</span> `#a78bfa` | `aviation_hazards` | Pronósticos de riesgos aéreos | `awc-gairmet-01` |

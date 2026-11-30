@@ -8,7 +8,7 @@
 
 颜色标识图层，不表示严重程度或传感器健康状态。部分相关图层有意共用颜色；请通过图层键和筛选器区分。LIVE/SIM 状态与可用性另行显示。
 
-当前目录定义了 70 个图层和 1137 个已配置设备。事件和密集数据源可在运行时创建更多读数点。
+当前目录定义了 71 个图层和 1202 个已配置设备。事件和密集数据源可在运行时创建更多读数点。
 
 完整地图还提供 **NOAA 雷达影像**。这是一层不计入数据图层总数的 NOAA/NWS MRMS 反射率栅格。下表的 `radar` 行表示 NEXRAD 站点状态。
 
@@ -18,10 +18,11 @@
 |---|---|---|---|
 | <span style="color:#fb923c">●</span> `#fb923c` | `fuel_price` | 燃油价格 | `fr-fuel-paris`, `fr-fuel-lyon`, `fr-fuel-marseille`, `fr-fuel-toulouse` +8 |
 | <span style="color:#c084fc">●</span> `#c084fc` | `airport_status` | 机场延误 | `faa-status-atl`, `faa-status-aus`, `faa-status-bna`, `faa-status-bos` +26 |
-| <span style="color:#facc15">●</span> `#facc15` | `border_wait` | 口岸等候 | `cbp-wait-250401`, `cbp-wait-250601`, `cbp-wait-250302`, `cbp-wait-260401` +10 |
+| <span style="color:#facc15">●</span> `#facc15` | `border_wait` | 口岸等候 | `cbsa-wait-peace-bridge`, `cbp-wait-250401`, `cbp-wait-250601`, `cbp-wait-250302` +26 |
 | <span style="color:#f87171">●</span> `#f87171` | `avalanche` | 雪崩危险 | `varsom-3003`, `varsom-3010`, `varsom-3011`, `varsom-3014` +21 |
 | <span style="color:#bef264">●</span> `#bef264` | `ev_charging` | 电动车充电 | `ndw-ev-charging-01` |
 | <span style="color:#f97316">●</span> `#f97316` | `wildfire_perimeters` | 野火边界 | `bc-wildfire-01` |
+| <span style="color:#ea580c">●</span> `#ea580c` | `wildfire_incidents` | 美国野火事件 | `nifc-wfigs-01` |
 | <span style="color:#fde047">●</span> `#fde047` | `pollen` | 花粉实测 | `ch-pollen-pbe`, `ch-pollen-pbs`, `ch-pollen-pbu`, `ch-pollen-pcf` +11 |
 | <span style="color:#7dd3fc">●</span> `#7dd3fc` | `storm_reports` | 强风暴报告 | `noaa-spc-storm-reports-01` |
 | <span style="color:#c4b5fd">●</span> `#c4b5fd` | `volcanic_ash` | 火山灰 | `noaa-vaac-ash-01` |
@@ -34,7 +35,7 @@
 | <span style="color:#c084fc">●</span> `#c084fc` | `smoke_forecast` | 烟霾预报 | `eccc-smoke-seattle`, `eccc-smoke-toronto`, `eccc-smoke-calgary` |
 | <span style="color:#f472b6">●</span> `#f472b6` | `hf_absorption` | 高频无线电吸收 | `swpc-drap-01` |
 | <span style="color:#3dd6c6">●</span> `#3dd6c6` | `weather` | 天气 | `at-wx-wien-01`, `lt-wx-vilnius-01`, `lv-wx-riga-01`, `jp-wx-tokyo-01`, `cz-wx-praha-01`, `kr-wx-seoul-01` +265 |
-| <span style="color:#7ec8ff">●</span> `#7ec8ff` | `air` | 空气质量 | `hk-aqhi-centralwestern-01`, `sg-psi-central-01`, `be-aq-brussels-01`, `aurn-01` +122 |
+| <span style="color:#7ec8ff">●</span> `#7ec8ff` | `air` | 空气质量 | `pl-aq-warsaw-01`, `de-aq-berlin-01`, `hk-aqhi-centralwestern-01`, `sg-psi-central-01` +160 |
 | <span style="color:#4ea8de">●</span> `#4ea8de` | `tide` | 潮汐 | `kartverket-tide-bgo`, `geonet-coastal-auct`, `ea-tide-e70039`, `uhslc-01` +29 |
 | <span style="color:#38bdf8">●</span> `#38bdf8` | `river` | 河流 | `arso-river-1060`, `chmi-river-042000`, `lt-hydro-kaunas-01`, `lv-hydro-riga-01`, `ie-river-athlone-01` +169 |
 | <span style="color:#22d3ee">●</span> `#22d3ee` | `river_forecast` | 河流水位预报 | `nwps-pttp1`, `nwps-rmdv2`, `nwps-vckm6`, `nwps-dlrt2` |
@@ -79,7 +80,7 @@
 | <span style="color:#f59e0b">●</span> `#f59e0b` | `road` | 道路气象 | `fintraffic-road-01` |
 | <span style="color:#64748b">●</span> `#64748b` | `rail` | 铁路交通 | `entur-rail-vyg-01`, `fintraffic-rail-01` |
 | <span style="color:#d97706">●</span> `#d97706` | `drought` | 干旱 | `usdm-01` |
-| <span style="color:#0284c7">●</span> `#0284c7` | `reservoir` | Reservoirs | `usace-keys-01`, `usace-pine-01`, `usace-deni-01`, `usace-huds-01` |
+| <span style="color:#0284c7">●</span> `#0284c7` | `reservoir` | Reservoirs | `usbr-mead-01`, `usace-keys-01`, `usace-pine-01`, `usace-deni-01` +10 |
 | <span style="color:#facc15">●</span> `#facc15` | `uv` | UV forecast | `epa-uv-01` |
 | <span style="color:#fb923c">●</span> `#fb923c` | `road_events` | 道路通告 | `toronto-road-restrictions-01`, `ndw-road-srti-01`, `fintraffic-road-announcements-01`, `fintraffic-roadworks-01` +1 |
 | <span style="color:#a78bfa">●</span> `#a78bfa` | `aviation_hazards` | 航空危险天气预报 | `awc-gairmet-01` |

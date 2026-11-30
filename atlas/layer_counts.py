@@ -52,6 +52,7 @@ LAYER_COUNT_KIND: dict[str, str] = {
     "bikeshare": "stations",
     "ev_charging": "stations",
     "wildfire_perimeters": "events",
+    "wildfire_incidents": "events",
     "storm_reports": "events",
     "volcanic_ash": "events",
     "fire_hotspots": "detections",
@@ -157,7 +158,7 @@ def build_layer_counts(
             count: int | None = sum(known) if known else None
             if known and live_sources:
                 status = "live" if live_sources == total_sources else "partial"
-                if layer in {"ev_charging", "fire_hotspots"}:
+                if layer in {"ev_charging", "fire_hotspots", "wildfire_incidents"}:
                     status = "partial"  # The default viewport inventory has a bounded scope.
             elif known:
                 status = "stale"

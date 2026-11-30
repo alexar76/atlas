@@ -32,8 +32,8 @@
     "toronto-road-restrictions-01", "toronto-bikeshare-01", "ukpn-live-faults-01", "aoml-drifters-01",
     "bc-wildfire-01", "geonet-volcano-01", "noaa-spc-storm-reports-01", "noaa-vaac-ash-01",
   ]);
-  const REGIONAL_LAYERS = ["ev_charging", "fire_hotspots"];
-  const REGIONAL_PARENTS = new Set(["ndw-ev-charging-01", "dea-hotspots-01"]);
+  const REGIONAL_LAYERS = ["ev_charging", "fire_hotspots", "wildfire_incidents"];
+  const REGIONAL_PARENTS = new Set(["ndw-ev-charging-01", "dea-hotspots-01", "nifc-wfigs-01"]);
   const VIEWPORT_LAYERS = new Set([
     "road_events", "power_outages", "bikeshare", "bridge_clearance", "ocean_drifters", "hf_absorption",
     "wildfire_perimeters", "volcanic_ash", "storm_reports", ...REGIONAL_LAYERS,
@@ -593,7 +593,7 @@
     function sourcePointExpiry(point) {
       const id = String(point.id || "");
       const values = point.values || {};
-      if (["dotnl-charge-", "bc-fire-", "geonet-volcano-status-", "spc-report-", "vaac-ash-", "dea-hotspot-"].some(prefix => id.startsWith(prefix))) {
+      if (["dotnl-charge-", "nifc-fire-", "bc-fire-", "geonet-volcano-status-", "spc-report-", "vaac-ash-", "dea-hotspot-"].some(prefix => id.startsWith(prefix))) {
         const end = Date.parse(point.valid_until);
         return Number.isFinite(end) ? end : 0;
       }
@@ -627,6 +627,11 @@
       if (id.startsWith("faa-status-") || id.startsWith("cbp-wait-")) {
         return epochExpiry(values.source_published_unix, (id.startsWith("faa-status-") ? 30 : 45) * 60 * 1000);
       }
+      if (id.startsWith("usbr-") || id.startsWith("pl-aq-") || id.startsWith("de-aq-")) {
+        const ttl = id.startsWith("usbr-") ? 72 : 6;
+        return Number.isFinite(values.observation_unix) ? epochExpiry(values.observation_unix, ttl * 3600000) : 0;
+      }
+      if (id.startsWith("cbsa-wait-")) return epochExpiry(values.source_published_unix, 90 * 60 * 1000);
       if (id.startsWith("varsom-") || id.startsWith("slf-aval-")) return epochExpiry(values.source_expires_unix);
       if (id.startsWith("slf-snow-")) return epochExpiry(values.observation_unix, 180 * 60 * 1000);
       if (id.startsWith("dk-grid-")) return epochExpiry(values.observation_unix, 45 * 60 * 1000);

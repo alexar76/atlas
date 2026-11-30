@@ -29,9 +29,11 @@ from atlas.fleet import expand_map_objects
 from atlas.products import (
     CAP_BY_ID,
     PRODUCT_CAPS,
+    border_wait_brief,
     field_consensus,
     field_posterior,
     field_shape,
+    fire_incident_near,
     fire_weather,
     geomag_window,
     gnss_degradation,
@@ -166,6 +168,65 @@ def _smoke_payload() -> dict:
     }
     return smoke_operations(
         {"lat": 37.7749, "lon": -122.4194, "asset_id": "yard-7"}, stations, air
+    )
+
+
+def _border_wait_brief_payload() -> dict:
+    import time
+
+    pin = {
+        "id": "cbp-wait-090101",
+        "layer": "border_wait",
+        "live": True,
+        "mode": "live",
+        "has_reading": True,
+        "lat": 42.91,
+        "lon": -78.91,
+        "label": "CBP · Buffalo Peace Bridge",
+        "place": "Buffalo Peace Bridge",
+        "values": {
+            "port_open": 1.0,
+            "passenger_delay_min": 12.0,
+            "commercial_delay_min": 25.0,
+            "passenger_lanes_open": 4.0,
+            "source_published_unix": time.time() - 90.0,
+        },
+        "source": "https://bwt.cbp.gov/api/bwtnew",
+    }
+    return border_wait_brief({"crossing_id": "cbp-wait-090101"}, [pin])
+
+
+def _fire_incident_near_payload() -> dict:
+    from datetime import datetime, timedelta, timezone
+
+    end = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+    parent = {
+        "id": "nifc-wfigs-01",
+        "layer": "wildfire_incidents",
+        "live": True,
+        "mode": "live",
+        "online": True,
+        "has_reading": True,
+        "lat": 39.8,
+        "lon": -98.5,
+        "source": "https://services3.arcgis.com/T4QMspbfLg3qTGWY/nifc-wfigs",
+        "values": {"wildfire_incident_count": 1.0},
+        "hotspots": [{
+            "event_id": "2026-CA-00001",
+            "title": "Creek Fire",
+            "area_ha": 202.3,
+            "percent_contained": 15.0,
+            "latitude": 37.80,
+            "longitude": -119.50,
+            "state": "CA",
+            "claim_class": "nifc_current_incident",
+            "valid_until": end,
+        }],
+        "hotspot_count": 1,
+    }
+    return fire_incident_near(
+        {"lat": 37.77, "lon": -119.55, "radius_km": 50},
+        expand_map_objects([parent], expand=True),
     )
 
 
@@ -321,6 +382,8 @@ SUCCESS_CASES = [
     ("atlas.point.read@v1", _point_read_payload),
     ("atlas.gnss.degradation.read@v1", _gnss_payload),
     ("atlas.smoke.operations@v1", _smoke_payload),
+    ("atlas.border.wait.brief@v1", _border_wait_brief_payload),
+    ("atlas.fire.incident.near@v1", _fire_incident_near_payload),
     ("atlas.geomag.window@v1", _geomag_payload),
     ("atlas.pv.irradiance.record@v1", _pv_payload),
     ("atlas.route.integrity@v1", _route_payload),

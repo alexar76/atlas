@@ -49,6 +49,7 @@ _POINT_REGISTRY_MAX = 50_000
 _REGIONAL_LAYERS = {
     "ev_charging": ("ndw-ev-charging-01", (3.1, 50.7, 7.3, 53.7), 4.0, 60),
     "fire_hotspots": ("dea-hotspots-01", (110.0, -45.0, 155.0, -9.0), 1620.0, 180),
+    "wildfire_incidents": ("nifc-wfigs-01", (-180.0, 17.0, -64.0, 72.0), 2500.0, 300),
 }
 _FIRST_FLEET_EVENT_BUDGET_S = 45.0
 
@@ -1608,7 +1609,7 @@ class Aggregator:
                 ),
                 None,
             )
-            if device_id.startswith(("dotnl-charge-", "dea-hotspot-")):
+            if device_id.startswith(("dotnl-charge-", "dea-hotspot-", "nifc-fire-")):
                 pin = self._recent_map_point(device_id) or pin
             if pin is None:
                 pin = self._recent_map_point(device_id)

@@ -44,6 +44,8 @@ def test_manifest_signature_verifies(monkeypatch, tmp_path):
         "atlas.situation.brief@v1",
         "atlas.fire.weather@v1",
         "atlas.smoke.operations@v1",
+        "atlas.border.wait.brief@v1",
+        "atlas.fire.incident.near@v1",
         "atlas.watchbox.check@v1",
         "atlas.nearest.read@v1",
         "atlas.point.read@v1",

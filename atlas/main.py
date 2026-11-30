@@ -452,7 +452,9 @@ class ViewportBody(BaseModel):
     north: float = Field(..., ge=-90, le=90)
     force: bool = False
     include_drap: bool = True
-    include_regional: tuple[Literal["ev_charging", "fire_hotspots"], ...] = Field(default=(), max_length=2)
+    include_regional: tuple[Literal["ev_charging", "fire_hotspots", "wildfire_incidents"], ...] = Field(
+        default=(), max_length=3,
+    )
 
 
 @app.post("/api/v1/viewport")
@@ -897,6 +899,25 @@ class SmokeOperationsBody(BaseModel):
     asset_id: Optional[str] = Field(None, max_length=160)
 
 
+class BorderWaitBriefBody(BaseModel):
+    crossing_id: Optional[str] = Field(None, min_length=1, max_length=160)
+    device_id: Optional[str] = Field(None, min_length=1, max_length=160)
+    lat: Optional[float] = Field(None, ge=-90, le=90)
+    lon: Optional[float] = Field(None, ge=-180, le=180)
+    direction: Optional[str] = Field(None, min_length=1, max_length=32)
+    direction_preference: Optional[str] = Field(None, min_length=1, max_length=32)
+    max_alt_km: Optional[float] = Field(None, ge=1, le=500)
+
+
+class FireIncidentNearBody(BaseModel):
+    lat: float = Field(..., ge=-90, le=90)
+    lon: float = Field(..., ge=-180, le=180)
+    radius_km: Optional[float] = Field(None, ge=1, le=250)
+    limit: Optional[int] = Field(None, ge=1, le=80)
+    include_colocated: bool = False
+    include_colocated_counts: bool = False
+
+
 class FieldMeshBody(BaseModel):
     mesh_id: str = Field(..., min_length=2, max_length=32)
     quantity: Optional[str] = Field(None, min_length=1, max_length=40)
@@ -1020,6 +1041,54 @@ async def _smoke_product(inp: dict[str, Any]) -> dict[str, Any]:
     return products_mod.invoke_product(
         "atlas.smoke.operations@v1", inp, stations, air_reading=air
     )
+
+
+async def _border_wait_brief_product(inp: dict[str, Any]) -> dict[str, Any]:
+    """``atlas.border.wait.brief@v1`` — warm CBP/CBSA pins, then tabular desk."""
+    point = products_mod._parse_query_point(inp or {})
+    crossing = str(inp.get("crossing_id") or inp.get("device_id") or "").strip()
+    deadline = min(5.0, float(getattr(settings, "product_densify_timeout_s", 10.0) or 10.0))
+    try:
+        if crossing:
+            await asyncio.wait_for(
+                aggregator.ensure_layer_readings({"border_wait"}),
+                timeout=deadline + 1.0,
+            )
+        elif point is not None:
+            await asyncio.wait_for(
+                aggregator.ensure_nearest_readings(
+                    point[0], point[1], {"border_wait"}, per_layer=10, deadline_s=deadline
+                ),
+                timeout=deadline + 1.0,
+            )
+    except asyncio.TimeoutError:
+        log.info("border wait brief: warming border_wait ran past %.0fs; answering from the store", deadline)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("border wait brief: warming failed (%s); answering from the store", exc)
+    stations = [
+        pin for pin in aggregator.product_stations()
+        if isinstance(pin, dict) and pin.get("layer") == "border_wait"
+    ]
+    return products_mod.border_wait_brief(inp, stations)
+
+
+async def _fire_incident_near_product(inp: dict[str, Any]) -> dict[str, Any]:
+    """``atlas.fire.incident.near@v1`` — warm NIFC (+ optional colocated layers)."""
+    layers: set[str] = {"wildfire_incidents"}
+    if inp.get("include_colocated") or inp.get("include_colocated_counts"):
+        layers.update({"fire", "effis", "smoke"})
+    deadline = float(getattr(settings, "product_densify_timeout_s", 10.0) or 10.0)
+    try:
+        await asyncio.wait_for(
+            aggregator.ensure_layer_readings(layers),
+            timeout=deadline + 1.0,
+        )
+    except asyncio.TimeoutError:
+        log.info("fire incident near: warming %s ran past %.0fs; answering from the store", sorted(layers), deadline)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("fire incident near: warming failed (%s); answering from the store", exc)
+    stations = aggregator.product_stations()
+    return products_mod.fire_incident_near(inp, stations if isinstance(stations, list) else [])
 
 
 async def _point_product(inp: dict[str, Any], request: Request) -> dict[str, Any]:
@@ -1241,6 +1310,10 @@ async def aimarket_invoke(
             return _settle(products_mod.invoke_product(body.capability_id, inp, stations))
         if body.capability_id == "atlas.smoke.operations@v1":
             return _settle(await _smoke_product(inp))
+        if body.capability_id == "atlas.border.wait.brief@v1":
+            return _settle(await _border_wait_brief_product(inp))
+        if body.capability_id == "atlas.fire.incident.near@v1":
+            return _settle(await _fire_incident_near_product(inp))
         if body.capability_id == "atlas.nearest.read@v1":
             return _settle(products_mod.nearest_read(inp, await _nearest_stations(inp)))
         lookup = inp
@@ -1358,6 +1431,34 @@ async def product_smoke_operations(
         return await _smoke_product(payload)
 
     return await _metered_product("atlas.smoke.operations@v1", request, produce, response=response)
+
+
+@app.post("/api/v1/products/border-wait-brief")
+async def product_border_wait_brief(
+    body: BorderWaitBriefBody, request: Request, response: Response
+) -> dict[str, Any]:
+    """``atlas.border.wait.brief@v1`` — CBP/CBSA wait desk with tabular verdict."""
+    payload = body.model_dump(exclude_none=True)
+
+    async def produce() -> dict[str, Any]:
+        return await _border_wait_brief_product(payload)
+
+    return await _metered_product("atlas.border.wait.brief@v1", request, produce, response=response)
+
+
+@app.post("/api/v1/products/fire-incident-near")
+async def product_fire_incident_near(
+    body: FireIncidentNearBody, request: Request, response: Response
+) -> dict[str, Any]:
+    """``atlas.fire.incident.near@v1`` — NIFC incidents near a point (not FIRMS)."""
+    payload = body.model_dump(exclude_none=True)
+    if body.include_colocated_counts and not body.include_colocated:
+        payload["include_colocated"] = True
+
+    async def produce() -> dict[str, Any]:
+        return await _fire_incident_near_product(payload)
+
+    return await _metered_product("atlas.fire.incident.near@v1", request, produce, response=response)
 
 
 @app.post("/api/v1/products/situation-brief")

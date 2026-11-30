@@ -48,7 +48,10 @@ def upstream_evidence(output: dict[str, Any] | None) -> dict[str, Any]:
     return evidence
 
 # Layers whose pin lat/lon come from the reading (not a fixed catalog anchor).
-_WAVE_CLUSTER_LAYERS = {"ev_charging", "wildfire_perimeters", "storm_reports", "volcanic_ash", "fire_hotspots"}
+_WAVE_CLUSTER_LAYERS = {
+    "ev_charging", "wildfire_perimeters", "wildfire_incidents",
+    "storm_reports", "volcanic_ash", "fire_hotspots",
+}
 
 EVENT_LAYERS = frozenset({
     "quake", "fire", "radiation", "jamming", "gnss", "traffic",
@@ -89,7 +92,7 @@ DENSE_PIN_PREFIXES = (
     "road-st-", "rail-tr-", "drought-st-",
     "road-notice-", "gairmet-", "bfs-odl-st-", "entur-tr-", "drap-cell-",
     "toronto-road-notice-", "toronto-bike-st-", "ukpn-fault-", "aoml-drifter-",
-    "dotnl-charge-", "bc-fire-", "geonet-volcano-status-", "spc-report-", "vaac-ash-", "dea-hotspot-",
+    "dotnl-charge-", "nifc-fire-", "bc-fire-", "geonet-volcano-status-", "spc-report-", "vaac-ash-", "dea-hotspot-",
     "uv-us-", "wx-ie-",
     "argo-wmo-",
     "gnss-station:",
@@ -457,6 +460,11 @@ _DEVICE_CLUSTER_META: dict[str, dict[str, Any]] = {
         "prefix": "dea-hotspot", "stable_id": "event_id", "kind": "point",
         "keys": ("observation_unix", "brightness_k", "confidence"),
         "provenance": ("event_id", "title", "claim_class", "satellite", "sensor", "observed_at", "valid_until"),
+    },
+    "nifc-wfigs-01": {
+        "prefix": "nifc-fire", "stable_id": "event_id", "kind": "point",
+        "keys": ("area_ha", "percent_contained", "ignition_unix", "observation_unix"),
+        "provenance": ("event_id", "title", "state", "claim_class", "ignition_at", "updated_at", "valid_until"),
     },
     TORONTO_ROADS_ID: {
         **CLUSTER_META["road_events"],

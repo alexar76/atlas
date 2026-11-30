@@ -28,7 +28,7 @@ _CLUSTER_OBSERVATION_AGE = {
 TORONTO_ROADS_ID = "toronto-road-restrictions-01"
 TORONTO_BIKE_ID = "toronto-bikeshare-01"
 UKPN_ID = "ukpn-live-faults-01"
-REGIONAL_CLUSTER_IDS = frozenset({"ndw-ev-charging-01", "dea-hotspots-01"})
+REGIONAL_CLUSTER_IDS = frozenset({"ndw-ev-charging-01", "dea-hotspots-01", "nifc-wfigs-01"})
 _NEW_COMPLETE_IDS = frozenset({"bc-wildfire-01", "geonet-volcano-01", "noaa-spc-storm-reports-01", "noaa-vaac-ash-01"})
 WAVE_EXPIRING_CLUSTERS = REGIONAL_CLUSTER_IDS | _NEW_COMPLETE_IDS
 COMPLETE_CLUSTER_IDS = _NEW_COMPLETE_IDS | {TORONTO_ROADS_ID, TORONTO_BIKE_ID, UKPN_ID, "aoml-drifters-01"}
@@ -36,6 +36,7 @@ _POSITION_TTL_IDS = {"entur-rail-vyg-01", TORONTO_BIKE_ID}
 _TIMED_CLUSTER_IDS = {"bfs-odl-01", "aoml-drifters-01", TORONTO_ROADS_ID} | _POSITION_TTL_IDS
 _DRAP_TTL_S = 900
 _OBSERVATION_TTL_S = {
+    "pl-aq-": 6 * 3600, "de-aq-": 6 * 3600, "usbr-": 3 * 86400,
     "ea-tide-": 7200, "fmi-marine-": 7200, "snotel-": 21600,
     "geonet-coastal-": 300, "chmi-river-": 7200, "smhi-ocean-": 10800,
     "bfs-odl-st-": 7200,
@@ -45,7 +46,7 @@ _OBSERVATION_TTL_S = {
     "slf-snow-": 10800, "dk-grid-": 2700, "fr-fuel-": 7 * 86400,
 }
 # Published snapshots: usable until this long after the publisher's own timestamp.
-_PUBLISHED_TTL_S = {"faa-status-": 1800, "cbp-wait-": 2700}
+_PUBLISHED_TTL_S = {"faa-status-": 1800, "cbp-wait-": 2700, "cbsa-wait-": 5400}
 # Forecast bulletins carry their own end of validity.
 _BULLETIN_PREFIXES = ("varsom-", "slf-aval-")
 _FINTRAFFIC_NOTICE_IDS = {"fintraffic-road-announcements-01", "fintraffic-roadworks-01"}

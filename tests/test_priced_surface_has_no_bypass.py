@@ -43,6 +43,8 @@ PRODUCT_BODIES = {
     "/api/v1/products/point": {"point_id": "does-not-exist"},
     "/api/v1/products/gnss-degradation": {"lat": 60.17, "lon": 24.94},
     "/api/v1/products/smoke-operations": {"lat": 37.7749, "lon": -122.4194},
+    "/api/v1/products/border-wait-brief": {"crossing_id": "cbp-wait-090101"},
+    "/api/v1/products/fire-incident-near": {"lat": 37.77, "lon": -119.55, "radius_km": 50},
     "/api/v1/products/geomag-window": {"lat": 40.0, "lon": -105.0},
     "/api/v1/products/pv-irradiance-record": {"lat": 52.5, "lon": 13.4},
     "/api/v1/products/route-integrity": {"route": [[24.94, 60.17], [18.07, 59.33]]},

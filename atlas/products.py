@@ -4,6 +4,8 @@ Ship-first Hub SKUs (fail-closed LIVE honesty):
 
 * ``atlas.watchbox.check@v1`` — evaluate a subscribed bbox (plumbing / agent poll)
 * ``atlas.fire.weather@v1`` — FIRMS and/or EFFIS + nearest weather context
+* ``atlas.border.wait.brief@v1`` — CBP/CBSA wait desk with tabular verdict
+* ``atlas.fire.incident.near@v1`` — NIFC incidents near a lat/lon (not FIRMS)
 * ``atlas.situation.brief@v1`` — multi-layer scored brief (defaults to map layers)
 * ``atlas.nearest.read@v1`` — lat/lon → nearest LIVE pin(s) on allowlisted layers
 * ``atlas.point.read@v1`` — exact ATLAS point_id → addressable evidence object
@@ -95,6 +97,8 @@ from .product_parts.hazard_products import (  # noqa: F401 - re-exported
     _HMS_NORTH,
     _HMS_SOUTH,
     _HMS_WEST,
+    border_wait_brief,
+    fire_incident_near,
     fire_weather,
     situation_brief,
     smoke_operations,
@@ -153,6 +157,10 @@ def invoke_product(
         return fire_weather(data, stations)
     if cap == "atlas.smoke.operations@v1":
         return smoke_operations(data, stations, air_reading)
+    if cap == "atlas.border.wait.brief@v1":
+        return border_wait_brief(data, stations)
+    if cap == "atlas.fire.incident.near@v1":
+        return fire_incident_near(data, stations)
     if cap == "atlas.situation.brief@v1":
         return situation_brief(data, stations)
     if cap == "atlas.nearest.read@v1":
@@ -188,6 +196,8 @@ __all__ = [
     "remember_receipt",
     "watchbox_check",
     "fire_weather",
+    "border_wait_brief",
+    "fire_incident_near",
     "point_in_smoke_geometry",
     "smoke_geometry_evaluable",
     "smoke_operations",
