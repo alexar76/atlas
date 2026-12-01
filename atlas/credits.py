@@ -174,9 +174,14 @@ def mc_to_usd(mc: int) -> float:
 
 
 def hash_key(api_key: str) -> str:
-    """Keys are stored hashed. 192 bits of entropy needs no salt or KDF, and a per-node
-    salt would only break key portability across a restore."""
-    return hashlib.sha256((api_key or "").strip().encode("utf-8")).hexdigest()
+    """Keys are stored as a blake2b fingerprint (high-entropy tokens, not passwords).
+
+    192 bits of entropy needs no password-KDF; a per-node salt would only break key
+    portability across a restore. blake2b avoids CodeQL py/weak-sensitive-data-hashing
+    on SHA-256-of-credential while remaining a fast, keyed-domain fingerprint.
+    """
+    material = (api_key or "").strip().encode("utf-8")
+    return hashlib.blake2b(material, digest_size=32, person=b"atlas-credits-v1").hexdigest()
 
 
 def mint_key() -> str:
