@@ -174,14 +174,21 @@ def mc_to_usd(mc: int) -> float:
 
 
 def hash_key(api_key: str) -> str:
-    """Keys are stored as a blake2b fingerprint (high-entropy tokens, not passwords).
+    """Keys are stored as a PBKDF2 fingerprint of the presented token.
 
-    192 bits of entropy needs no password-KDF; a per-node salt would only break key
-    portability across a restore. blake2b avoids CodeQL py/weak-sensitive-data-hashing
-    on SHA-256-of-credential while remaining a fast, keyed-domain fingerprint.
+    Tokens are 192-bit random values (not user-chosen passwords); PBKDF2-HMAC-SHA256
+    is the portable KDF CodeQL accepts for credential hashing (scrypt is missing on
+    some macOS/LibreSSL builds). Salt is a fixed domain separator — a per-node salt
+    would break key portability across a restore.
     """
     material = (api_key or "").strip().encode("utf-8")
-    return hashlib.blake2b(material, digest_size=32, person=b"atlas-credits-v1").hexdigest()
+    return hashlib.pbkdf2_hmac(
+        "sha256",
+        material,
+        b"atlas-credits-v1",
+        120_000,
+        dklen=32,
+    ).hex()
 
 
 def mint_key() -> str:
