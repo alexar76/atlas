@@ -280,3 +280,22 @@ def test_the_cli_binds_loopback_by_default(monkeypatch):
     monkeypatch.setenv("ATLAS_HOST", "0.0.0.0")
     serve.main([])
     assert seen["host"] == "0.0.0.0"
+
+
+@pytest.mark.asyncio
+async def test_only_an_anonymous_read_is_marked_for_shared_caches(client):
+    """Audit 2026-12-02: every successful /api/ answer was `Cache-Control: public` with no Vary by token."""
+    body = {"west": 12.0, "south": 52.0, "east": 14.0, "north": 53.0}
+    wrote = await client.post("/api/v1/viewport", json=body)
+    assert wrote.status_code == 200 and wrote.headers["Cache-Control"] == "private, no-store"
+
+    path = "/api/v1/monitor"
+    anonymous = await client.get(path)
+    if anonymous.status_code != 200:
+        pytest.skip("no plain read to test with")
+    assert anonymous.headers["Cache-Control"].startswith("public")
+    assert {"authorization", "x-atlas-token"} <= {v.strip().lower() for v in anonymous.headers["Vary"].split(",")}
+    for headers, params in (({"Authorization": "Bearer t"}, {}), ({"X-Atlas-Token": "t"}, {}),
+                            ({"X-Atlas-Watchbox-Token": "t"}, {}), ({}, {"token": "t"})):
+        r = await client.get(path, headers=headers, params=params)
+        assert r.status_code == 200 and r.headers["Cache-Control"] == "private, no-store", (headers, params)

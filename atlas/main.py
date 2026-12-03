@@ -410,8 +410,28 @@ async def rate_limit_middleware(request: Request, call_next):
         "frame-ancestors 'self' https://magic-ai-factory.com https://*.modelmarket.dev"
     )
     if path.startswith("/api/") and response.status_code < 400:
-        response.headers["Cache-Control"] = "public, max-age=5, stale-while-revalidate=30"
+        if request.method in ("GET", "HEAD") and not _carries_credential(request):
+            response.headers["Cache-Control"] = "public, max-age=5, stale-while-revalidate=30"
+            vary = [v.strip() for v in response.headers.get("Vary", "").split(",") if v.strip()]
+            for name in ("Authorization", "X-Atlas-Token", WATCHBOX_TOKEN_HEADER):
+                if name.lower() not in {v.lower() for v in vary}:
+                    vary.append(name)
+            response.headers["Vary"] = ", ".join(vary)
+        else:
+            # An answer to a request that carried a token, or to a write, is that caller's: a shared
+            # cache must not hand it to the next one. Every success was marked public until 2026-12-02.
+            response.headers["Cache-Control"] = "private, no-store"
     return response
+
+
+def _carries_credential(request: Request) -> bool:
+    headers = request.headers
+    if headers.get("authorization") or headers.get("cookie") or headers.get("x-atlas-token"):
+        return True
+    if headers.get("x-atlas-watchbox-token") or headers.get("x-api-key") or headers.get("x-payment") \
+            or headers.get("payment-signature"):
+        return True
+    return any(k.lower() in ("token", "key", "api_key", "access_token") for k in request.query_params)
 
 
 @app.get("/api/v1/receipts/{digest}")

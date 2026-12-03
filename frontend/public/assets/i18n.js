@@ -6,8 +6,9 @@
   const MESSAGES = {
     en: {
       "document.title": "ATLAS — Physical sensor map",
-      "document.description": "Live physical-world signals over the GAIA sensor mesh.",
+      "document.description": "A live map of sensor readings from GAIA, not a global weather product. Each pin is one source, and a gap is not a measurement.",
       "shell.tag": "Physical sensor mesh · LIVE relays + SIM · optional 3D globe",
+      "shell.note": "A live map of sensor readings from GAIA, not a global weather product. Each pin is one source, and a gap is not a measurement.",
       "shell.layers": "Layers",
       "shell.inView": "In view",
       "shell.moveMap": "move map to load",
@@ -106,7 +107,8 @@
     },
     ru: {
       "document.title": "ATLAS — карта физических сигналов",
-      "document.description": "Живые сигналы физического мира в сенсорной сети GAIA.",
+      "document.description": "Живая карта показаний датчиков GAIA, а не глобальный прогноз погоды. Каждая точка — один источник, пустое место — не измерение.",
+      "shell.note": "Живая карта показаний датчиков GAIA, а не глобальный прогноз погоды. Каждая точка — один источник, пустое место — не измерение.",
       "shell.tag": "Сеть физических датчиков · LIVE-релеи + SIM · 3D-глобус",
       "shell.layers": "Слои",
       "shell.inView": "В области карты",
@@ -206,7 +208,8 @@
     },
     es: {
       "document.title": "ATLAS — mapa de sensores físicos",
-      "document.description": "Señales en vivo del mundo físico sobre la red de sensores GAIA.",
+      "document.description": "Un mapa en vivo de lecturas de sensores de GAIA, no un producto meteorológico global. Cada punto es una fuente, y un hueco no es una medición.",
+      "shell.note": "Un mapa en vivo de lecturas de sensores de GAIA, no un producto meteorológico global. Cada punto es una fuente, y un hueco no es una medición.",
       "shell.tag": "Red de sensores físicos · relés LIVE + SIM · globo 3D",
       "shell.layers": "Capas",
       "shell.inView": "En la vista",
@@ -306,7 +309,8 @@
     },
     fr: {
       "document.title": "ATLAS — carte des capteurs physiques",
-      "document.description": "Signaux physiques en direct sur le réseau de capteurs GAIA.",
+      "document.description": "Une carte en direct des relevés de capteurs de GAIA, pas un produit météo mondial. Chaque point est une source, et une absence n'est pas une mesure.",
+      "shell.note": "Une carte en direct des relevés de capteurs de GAIA, pas un produit météo mondial. Chaque point est une source, et une absence n'est pas une mesure.",
       "shell.tag": "Réseau de capteurs physiques · relais LIVE + SIM · globe 3D",
       "shell.layers": "Couches",
       "shell.inView": "Dans la vue",
@@ -406,7 +410,8 @@
     },
     zh: {
       "document.title": "ATLAS — 物理传感器地图",
-      "document.description": "GAIA 传感器网络中的实时物理世界信号。",
+      "document.description": "GAIA 传感器读数的实时地图，不是全球天气产品。每个点是一个来源，空白不是一次测量。",
+      "shell.note": "GAIA 传感器读数的实时地图，不是全球天气产品。每个点是一个来源，空白不是一次测量。",
       "shell.tag": "物理传感器网络 · LIVE 中继 + SIM · 3D 地球",
       "shell.layers": "图层",
       "shell.inView": "视野内",
