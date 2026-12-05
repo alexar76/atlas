@@ -87,6 +87,7 @@
       "detail.qcRejected": "T/S/P hidden: latest profile failed GDAC QC",
       "detail.qcFallback": "Fallback profile: GDAC QC flags unavailable",
       "theme.title": "Theme",
+      "lang.label": "Language",
       "theme.dark": "dark",
       "theme.light": "light",
       "theme.default": "default",
@@ -188,6 +189,7 @@
       "detail.qcRejected": "T/S/P скрыты: последний профиль отклонён QC GDAC",
       "detail.qcFallback": "Резервный профиль: флаги QC GDAC недоступны",
       "theme.title": "Тема",
+      "lang.label": "Язык",
       "theme.dark": "тёмная",
       "theme.light": "светлая",
       "theme.default": "по умолчанию",
@@ -289,6 +291,7 @@
       "detail.qcRejected": "T/S/P ocultos: el último perfil falló el QC de GDAC",
       "detail.qcFallback": "Perfil alternativo: QC de GDAC no disponible",
       "theme.title": "Tema",
+      "lang.label": "Idioma",
       "theme.dark": "oscuro",
       "theme.light": "claro",
       "theme.default": "predeterminado",
@@ -390,6 +393,7 @@
       "detail.qcRejected": "T/S/P masqués : le dernier profil a échoué au QC GDAC",
       "detail.qcFallback": "Profil de secours : QC GDAC indisponible",
       "theme.title": "Thème",
+      "lang.label": "Langue",
       "theme.dark": "sombre",
       "theme.light": "clair",
       "theme.default": "par défaut",
@@ -491,6 +495,7 @@
       "detail.qcRejected": "已隐藏 T/S/P：最新剖面未通过 GDAC 质控",
       "detail.qcFallback": "备用剖面：GDAC 质控标记不可用",
       "theme.title": "主题",
+      "lang.label": "语言",
       "theme.dark": "深色",
       "theme.light": "浅色",
       "theme.default": "默认",
@@ -554,6 +559,11 @@
     }
   };
 
+  // Order: an explicit code, then ?lang= in the address (a shareable link), then the language the visitor
+  // picked with the switcher in this browser, otherwise English. The browser's own language is not used: the
+  // default is English (owner, 2026-12-05), as on GAIA.
+  const STORAGE_KEY = "atlas-lang";
+
   function locale(explicit) {
     const direct = String(explicit || "").slice(0, 2).toLowerCase();
     if (SUPPORTED.includes(direct)) return direct;
@@ -561,8 +571,45 @@
     try { requested = new URLSearchParams(global.location.search).get("lang") || ""; } catch (_) {}
     requested = requested.slice(0, 2).toLowerCase();
     if (SUPPORTED.includes(requested)) return requested;
-    const browser = String(global.navigator?.language || "en").slice(0, 2).toLowerCase();
-    return SUPPORTED.includes(browser) ? browser : "en";
+    let stored = "";
+    try { stored = String(global.localStorage.getItem(STORAGE_KEY) || "").slice(0, 2).toLowerCase(); } catch (_) {}
+    return SUPPORTED.includes(stored) ? stored : "en";
+  }
+
+  // Map labels, popups, the Analyst and MapLibre's own controls all read the locale when they are built, so a
+  // switch stores the choice and reloads the page with it (the address keeps its other parameters and hash).
+  function setLocale(code) {
+    const next = String(code || "").slice(0, 2).toLowerCase();
+    if (!SUPPORTED.includes(next) || next === locale()) return;
+    try { global.localStorage.setItem(STORAGE_KEY, next); } catch (_) {}
+    try {
+      const url = new URL(global.location.href);
+      if (url.searchParams.has("lang")) url.searchParams.set("lang", next);
+      global.location.replace(url.toString());
+    } catch (_) { global.location.reload(); }
+  }
+
+  // Five language codes in one pill, as on GAIA and the other ecosystem frontends. Mounted into the HUD next to
+  // the theme picker.
+  function mountSwitcher(hudEl) {
+    if (!hudEl || typeof document === "undefined") return null;
+    const current = locale();
+    const wrap = document.createElement("div");
+    wrap.className = "lang-switch";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", t("lang.label", null, current));
+    SUPPORTED.forEach((code) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = code;
+      btn.lang = code;
+      btn.setAttribute("aria-pressed", String(code === current));
+      if (code === current) btn.className = "active";
+      btn.addEventListener("click", () => setLocale(code));
+      wrap.appendChild(btn);
+    });
+    hudEl.appendChild(wrap);
+    return wrap;
   }
 
   function t(key, vars, explicit) {
@@ -596,5 +643,5 @@
     return { ...MAPLIBRE.en, ...(MAPLIBRE[locale(explicit)] || {}) };
   }
 
-  global.AtlasI18n = { SUPPORTED, MESSAGES, locale, t, applyStatic, mapLibreLocale };
+  global.AtlasI18n = { SUPPORTED, MESSAGES, locale, setLocale, mountSwitcher, t, applyStatic, mapLibreLocale };
 })(typeof window !== "undefined" ? window : globalThis);

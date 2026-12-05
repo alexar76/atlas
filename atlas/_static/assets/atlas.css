@@ -11,7 +11,7 @@ body {
   transition: background 0.35s ease, color 0.25s ease;
 }
 
-#app { position: relative; height: 100%; min-height: 100dvh; }
+#app { position: relative; height: 100%; min-height: 100dvh; --top-h: 104px; }
 
 .top {
   position: absolute; inset: 0 0 auto 0; z-index: 4;
@@ -27,6 +27,12 @@ body {
   letter-spacing: 0.04em; font-size: 22px; line-height: 1;
 }
 .tag { margin: 3px 0 0; color: var(--muted); font-size: 11px; letter-spacing: 0.02em; }
+/* One-line explainer under the tag: small and muted, wrapped to two lines so the header stays short and the
+   panels below (top: var(--top-h)) never sit under it. */
+.brand .note {
+  margin: 4px 0 0; max-width: 64ch; color: var(--muted);
+  font-size: 11px; line-height: 1.4; letter-spacing: 0.01em;
+}
 
 .mark {
   width: 34px; height: 34px; border-radius: 10px;
@@ -61,7 +67,7 @@ body {
 .stat { color: var(--muted); }
 
 .panel {
-  position: absolute; z-index: 3; top: 72px; left: 16px; bottom: 16px;
+  position: absolute; z-index: 3; top: var(--top-h); left: 16px; bottom: 16px;
   width: min(320px, calc(100vw - 32px));
   display: flex; flex-direction: column; gap: 10px;
   padding: 14px; border-radius: 16px;
@@ -207,7 +213,7 @@ body {
 .basemap-note a:hover { color: var(--teal); }
 
 .detail {
-  position: absolute; z-index: 5; top: 72px; right: 16px; bottom: 16px;
+  position: absolute; z-index: 5; top: var(--top-h); right: 16px; bottom: 16px;
   width: min(360px, calc(100vw - 32px));
   display: flex; flex-direction: column; gap: 12px;
   padding: 16px; border-radius: 16px;
@@ -530,7 +536,10 @@ html[data-projection="globe"] body {
     top: auto; left: 10px; right: 10px; bottom: calc(34% + 18px); height: 42%;
     width: auto;
   }
-  .top { padding: 10px 12px; }
+  /* Narrow screens: the title and its note use the full width, the HUD pills go on the rows below. */
+  .top { padding: 10px 12px; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+  .brand { flex: 1 1 100%; }
+  .hud { justify-content: flex-start; gap: 6px; }
   .brand h1 { font-size: 18px; }
   /* Above the FAB, or above the on-screen keyboard when it is open (--kb-inset / --vv-h come
      from assistant.js); 16px font stops iOS zooming the page on focus. */

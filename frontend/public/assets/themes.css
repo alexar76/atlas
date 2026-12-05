@@ -400,3 +400,34 @@ html[data-theme="premium-pearl"] {
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
+
+/* Language switcher — five codes in one pill next to the theme picker (as on GAIA). */
+.lang-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  border: 1px solid var(--line);
+  pointer-events: auto;
+  backdrop-filter: blur(10px);
+}
+.lang-switch button {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.lang-switch button:hover { color: var(--teal); }
+.lang-switch button.active {
+  color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 18%, transparent);
+}
+.lang-switch button:focus-visible { outline: 1px solid var(--teal); outline-offset: 1px; }

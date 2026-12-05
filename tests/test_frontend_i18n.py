@@ -55,3 +55,15 @@ def test_layer_switcher_exposes_actionable_in_view_counts():
     assert "actionableLayerCountsInView" in atlas
     assert "expandedParentIds" in atlas
     assert "item.cluster_parent" in atlas
+
+
+def test_english_is_the_default_and_the_switcher_is_mounted():
+    """Owner 2026-12-05: a language switcher as on GAIA; English unless the visitor picks another or a link says
+    ?lang=. The browser's own language no longer decides."""
+    source = (PUBLIC / "assets" / "i18n.js").read_text(encoding="utf-8")
+    body = source[source.index("function locale(explicit)"):source.index("function setLocale(")]
+    assert "navigator" not in body and 'return SUPPORTED.includes(stored) ? stored : "en";' in body
+    assert 'const STORAGE_KEY = "atlas-lang";' in source and "mountSwitcher" in source
+    atlas = (PUBLIC / "assets" / "atlas.js").read_text(encoding="utf-8")
+    assert 'global.AtlasI18n.mountSwitcher(el("hud"))' in atlas
+    assert ".lang-switch" in (PUBLIC / "assets" / "themes.css").read_text(encoding="utf-8")

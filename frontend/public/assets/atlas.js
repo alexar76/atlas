@@ -461,6 +461,23 @@
     if (global.AtlasTheme && mode === "full") {
       global.AtlasTheme.mountPicker(el("hud"), { onBasemap: applyBasemap, getLocale: currentLocale });
     }
+    if (global.AtlasI18n && global.AtlasI18n.mountSwitcher && mode === "full") {
+      global.AtlasI18n.mountSwitcher(el("hud"));
+    }
+    // The side panels start below the header. Its height depends on the window width and the language (the note
+    // wraps, the HUD pills wrap), so a fixed offset put the header text over the Layers panel; measure it instead.
+    if (mode === "full") {
+      const header = document.querySelector("#app > .top");
+      const app = el("app");
+      const fitPanelsBelowHeader = () => {
+        if (!header || !app) return;
+        app.style.setProperty("--top-h", Math.ceil(header.getBoundingClientRect().bottom) - 4 + "px");
+      };
+      fitPanelsBelowHeader();
+      global.addEventListener("resize", fitPanelsBelowHeader);
+      if (global.ResizeObserver && header) new global.ResizeObserver(fitPanelsBelowHeader).observe(header);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitPanelsBelowHeader, () => {});
+    }
     global.addEventListener("atlas:theme", (ev) => {
       applyBasemap(ev.detail && ev.detail.basemap);
     });
