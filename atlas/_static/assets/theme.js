@@ -62,6 +62,12 @@
     const tr = (key) => global.AtlasI18n
       ? global.AtlasI18n.t(key, null, getLocale())
       : key;
+    // Theme names are labels, not product names: translated where the locale has them (theme.name.<id>).
+    const nameLabel = (t) => {
+      const key = `theme.name.${t.id}`;
+      const text = tr(key);
+      return text && text !== key ? text : t.name;
+    };
     const kindLabel = (raw) => String(raw || "")
       .split("·")
       .map((part) => tr(`theme.${part.trim()}`))
@@ -86,12 +92,12 @@
         return (
           `<button type="button" class="theme-opt" role="option" data-id="${t.id}" aria-checked="${checked}">` +
           `<span class="sw" style="--sw:${t.sw}"></span>` +
-          `<span class="meta"><span class="name">${t.name}</span><span class="kind">${kindLabel(t.kind)}</span></span>` +
+          `<span class="meta"><span class="name">${nameLabel(t)}</span><span class="kind">${kindLabel(t.kind)}</span></span>` +
           `</button>`
         );
       }).join("");
       const meta = THEMES.find((t) => t.id === cur);
-      if (meta && label) label.textContent = meta.name;
+      if (meta && label) label.textContent = nameLabel(meta);
     }
 
     function close() {

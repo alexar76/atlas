@@ -529,8 +529,9 @@ html[data-projection="globe"] body {
 .ai-send:hover { background: color-mix(in srgb, var(--teal) 28%, transparent); }
 
 @media (max-width: 820px) {
+  /* The Analyst button (.ai-fab, 52px at right 12px) sits beside the Layers panel, not over its counts column. */
   .panel {
-    top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; height: 34%;
+    top: auto; left: 10px; right: 74px; bottom: 10px; width: auto; height: 34%;
   }
   .detail {
     top: auto; left: 10px; right: 10px; bottom: calc(34% + 18px); height: 42%;

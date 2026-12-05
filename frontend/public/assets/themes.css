@@ -418,7 +418,9 @@ html[data-theme="premium-pearl"] {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  padding: 4px 8px;
+  padding: 6px 9px;
+  min-width: 32px;
+  min-height: 28px; /* WCAG 2.5.8: a target of at least 24 x 24 CSS px */
   border: 0;
   border-radius: 999px;
   background: transparent;
