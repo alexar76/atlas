@@ -8,7 +8,7 @@
 
 Цвет обозначает слой, а не опасность или исправность датчика. Некоторые родственные слои намеренно используют одинаковый цвет; различайте их по ключу и фильтру слоя. Состояния LIVE/SIM и доступность показываются отдельно.
 
-Число слоёв в каталоге — 71, настроенных устройств — 1202. Событийные и плотные источники могут добавлять точки показаний во время работы.
+Число слоёв в каталоге — 71, настроенных устройств — 1231. Событийные и плотные источники могут добавлять точки показаний во время работы.
 
 На полной карте также доступен **«Радар NOAA»**. Это растр отражаемости NOAA/NWS MRMS, который не входит в число слоёв данных. В строке `radar` ниже показано состояние станций NEXRAD.
 
@@ -35,9 +35,9 @@
 | <span style="color:#c084fc">●</span> `#c084fc` | `smoke_forecast` | Прогноз дыма | `eccc-smoke-seattle`, `eccc-smoke-toronto`, `eccc-smoke-calgary` |
 | <span style="color:#f472b6">●</span> `#f472b6` | `hf_absorption` | Поглощение КВ радиоволн | `swpc-drap-01` |
 | <span style="color:#3dd6c6">●</span> `#3dd6c6` | `weather` | Погода | `at-wx-wien-01`, `lt-wx-vilnius-01`, `lv-wx-riga-01`, `jp-wx-tokyo-01`, `cz-wx-praha-01`, `kr-wx-seoul-01` +265 |
-| <span style="color:#7ec8ff">●</span> `#7ec8ff` | `air` | Воздух | `pl-aq-warsaw-01`, `de-aq-berlin-01`, `hk-aqhi-centralwestern-01`, `sg-psi-central-01` +160 |
+| <span style="color:#7ec8ff">●</span> `#7ec8ff` | `air` | Воздух | `pl-aq-warsaw-01`, `de-aq-berlin-01`, `hk-aqhi-centralwestern-01`, `sg-psi-central-01` +175 |
 | <span style="color:#4ea8de">●</span> `#4ea8de` | `tide` | Прилив | `kartverket-tide-bgo`, `geonet-coastal-auct`, `ea-tide-e70039`, `uhslc-01` +29 |
-| <span style="color:#38bdf8">●</span> `#38bdf8` | `river` | Реки | `arso-river-1060`, `chmi-river-042000`, `lt-hydro-kaunas-01`, `lv-hydro-riga-01`, `ie-river-athlone-01` +169 |
+| <span style="color:#38bdf8">●</span> `#38bdf8` | `river` | Реки | `arso-river-1060`, `chmi-river-042000`, `lt-hydro-kaunas-01`, `lv-hydro-riga-01`, `ie-river-athlone-01` +181 |
 | <span style="color:#22d3ee">●</span> `#22d3ee` | `river_forecast` | Прогнозы уровня рек | `nwps-pttp1`, `nwps-rmdv2`, `nwps-vckm6`, `nwps-dlrt2` |
 | <span style="color:#2563eb">●</span> `#2563eb` | `marine` | Море | `ie-buoy-m2`, `au-wave-apollo-bay`, `fmi-marine-103976`, `cdip-pointreyes-01`, `ndbc-01`, `om-marine-01` +31 |
 | <span style="color:#84cc16">●</span> `#84cc16` | `ghg` | Парниковые газы | `icos-htm-01`, `icos-zsf-01`, `icos-lin-01` |
@@ -77,12 +77,12 @@
 | <span style="color:#67e8f9">●</span> `#67e8f9` | `sea_ice` | Морской лёд | `nsidc-ice-01` |
 | <span style="color:#ef4444">●</span> `#ef4444` | `land_temperature` | Температура суши | `lst-ottawa`, `lst-berlin`, `lst-delhi`, `lst-tokyo` +2 |
 | <span style="color:#38bdf8">●</span> `#38bdf8` | `aviation` | Авиа METAR | `metar-kjfk-01`, `metar-klga-01`, `metar-kbos-01`, `metar-kord-01` +10 |
-| <span style="color:#f59e0b">●</span> `#f59e0b` | `road` | Дорожная погода | `fintraffic-road-01` |
+| <span style="color:#f59e0b">●</span> `#f59e0b` | `road` | Дорожная погода | `fintraffic-road-01`, `trafikverket-road-01` |
 | <span style="color:#64748b">●</span> `#64748b` | `rail` | Железная дорога | `entur-rail-vyg-01`, `fintraffic-rail-01` |
 | <span style="color:#d97706">●</span> `#d97706` | `drought` | Засуха | `usdm-01` |
 | <span style="color:#0284c7">●</span> `#0284c7` | `reservoir` | Reservoirs | `usbr-mead-01`, `usace-keys-01`, `usace-pine-01`, `usace-deni-01` +10 |
 | <span style="color:#facc15">●</span> `#facc15` | `uv` | UV forecast | `epa-uv-01` |
-| <span style="color:#fb923c">●</span> `#fb923c` | `road_events` | Дорожные сообщения | `toronto-road-restrictions-01`, `ndw-road-srti-01`, `fintraffic-road-announcements-01`, `fintraffic-roadworks-01` +1 |
+| <span style="color:#fb923c">●</span> `#fb923c` | `road_events` | Дорожные сообщения | `toronto-road-restrictions-01`, `ndw-road-srti-01`, `fintraffic-road-announcements-01`, `autobahn-road-warnings-01` +2 |
 | <span style="color:#a78bfa">●</span> `#a78bfa` | `aviation_hazards` | Авиационные метеопрогнозы | `awc-gairmet-01` |
 | <span style="color:#eab308">●</span> `#eab308` | `power_price` | Цена электроэнергии | `smard-price-de-lu`, `smard-price-at`, `smard-price-be`, `smard-price-no2` +11 |
 | <span style="color:#10b981">●</span> `#10b981` | `imagery` | Спутниковые снимки | `s2-tempelhof`, `s2-wannsee`, `s2-grandcanyon`, `s2-amazon` +1 |

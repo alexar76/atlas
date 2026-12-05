@@ -778,6 +778,27 @@ STATION_CATALOG: dict[str, dict[str, Any]] = {
         "kind": "event",
         "mode": "live",
     },
+    "trafikverket-road-01": {
+        "layer": "road",
+        "label": "Trafikverket Road Weather",
+        "capability": "gaia.road.read@v1",
+        "lat": 59.3293,
+        "lon": 18.0686,
+        "place": "Swedish road weather stations (Trafikverket · CC0)",
+        "kind": "event",
+        "mode": "live",
+    },
+    "autobahn-road-warnings-01": {
+        "layer": "road_events",
+        "label": "German Autobahn Warnings",
+        "capability": "gaia.road.events.read@v1",
+        "lat": 50.1109,
+        "lon": 8.6821,
+        "place": "BASt Autobahn congestion/incident notices (GeoNutzV §2; warning ≠ gauge)",
+        "kind": "event",
+        "mode": "live",
+        "max_ttl_s": 300,
+    },
     "fintraffic-rail-01": {
         "layer": "rail",
         "label": "Fintraffic Rail",
@@ -1195,6 +1216,53 @@ for _did, _station, _lat, _lon, _place in (
         "layer": "air", "label": f"GIOŚ {_station}",
         "capability": "gaia.air.read@v1", "lat": _lat, "lon": _lon,
         "place": f"{_place} (GIOŚ - EKOINFONET · CC BY 4.0)",
+        "kind": "point", "mode": "live",
+    }
+
+# SYKE Finland hydrology (CC BY 4.0 — cite Syke)
+for _did, _paikka, _lat, _lon, _place in (
+    ("syke-vantaa-01", "1097", 60.2375, 24.9872, "Vantaa / Oulunkylä"),
+    ("syke-tampere-01", "1160", 61.5000, 23.7661, "Tammerkoski, Tampere"),
+    ("syke-vaajakoski-01", "1018", 62.2444, 25.8911, "Leppävesi, Vaajakoski"),
+    ("syke-oulu-01", "1314", 65.0222, 25.4769, "Merikoski, Oulu"),
+    ("syke-montta-01", "1313", 64.8200, 26.0183, "Montta, Oulujoki"),
+    ("syke-kemi-01", "1388", 65.7922, 24.5492, "Isohaara, Kemijoki"),
+    ("syke-petajaskoski-01", "1383", 66.2714, 25.3408, "Petäjäskoski, Kemijoki"),
+    ("syke-seitakorva-01", "1364", 66.4750, 27.3567, "Seitakorva, Kemijoki"),
+    ("syke-onki-01", "937", 63.2200, 27.2067, "Onkivesi, Viannonkoski"),
+    ("syke-pielisjoki-01", "919", 62.7692, 30.1339, "Pielisjoki, Kaltimo"),
+    ("syke-harjavalta-01", "1188", 61.3372, 22.1175, "Harjavalta, Kokemäenjoki"),
+    ("syke-skatila-01", "1214", 63.0917, 21.8878, "Skatila, Kyrönjoki"),
+):
+    STATION_CATALOG[_did] = {
+        "layer": "river", "label": f"SYKE {_paikka}",
+        "capability": "gaia.river.read@v1", "lat": _lat, "lon": _lon,
+        "place": f"{_place} (Syke · CC BY 4.0)",
+        "kind": "point", "mode": "live",
+    }
+
+# ČHMÚ Czech PM2.5 (CC BY 4.0 — cite ČHMÚ; ≠ cz-wx-* weather)
+for _did, _reg, _lat, _lon, _place in (
+    ("cz-aq-prague-libus-01", "40288", 50.0073, 14.4459, "Praha 4-Libuš"),
+    ("cz-aq-prague-stodulky-01", "867319", 50.0461, 14.3314, "Praha 5-Stodůlky"),
+    ("cz-aq-prague-holesovice-01", "1668670", 50.1088, 14.4437, "Praha 7-Holešovice"),
+    ("cz-aq-brno-detska-01", "1316708", 49.2027, 16.6163, "Brno-Dětská nemocnice"),
+    ("cz-aq-brno-turany-01", "40798", 49.1490, 16.6962, "Brno-Tuřany"),
+    ("cz-aq-ostrava-poruba-01", "1845613", 49.8253, 18.1593, "Ostrava-Poruba ČHMÚ"),
+    ("cz-aq-budejovice-01", "40743", 48.9844, 14.4657, "České Budějovice"),
+    ("cz-aq-plzen-01", "1337515", 49.7686, 13.4234, "Plzeň-Doubravka"),
+    ("cz-aq-hradec-01", "41179", 50.1954, 15.8464, "Hradec Králové-Brněnská"),
+    ("cz-aq-pardubice-01", "41101", 50.0240, 15.7635, "Pardubice Dukla"),
+    ("cz-aq-liberec-01", "1367196", 50.7551, 15.0700, "Liberec-Rochlice"),
+    ("cz-aq-zlin-01", "41229", 49.2329, 17.6672, "Zlín"),
+    ("cz-aq-kladno-01", "41050", 50.1439, 14.1018, "Kladno-střed města"),
+    ("cz-aq-most-01", "40369", 50.5104, 13.6453, "Most"),
+    ("cz-aq-karvina-01", "1366434", 49.8638, 18.5515, "Karviná"),
+):
+    STATION_CATALOG[_did] = {
+        "layer": "air", "label": f"ČHMÚ {_reg}",
+        "capability": "gaia.air.read@v1", "lat": _lat, "lon": _lon,
+        "place": f"{_place} (ČHMÚ · CC BY 4.0)",
         "kind": "point", "mode": "live",
     }
 

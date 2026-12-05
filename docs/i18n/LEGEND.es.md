@@ -8,7 +8,7 @@ Esta leyenda se genera desde `atlas.stations.LAYER_META` y `STATION_CATALOG`; no
 
 El color identifica la capa, no la gravedad ni la salud del sensor. Algunas capas relacionadas comparten color intencionadamente; se distinguen por la clave y el filtro de capa. Los estados LIVE/SIM y la disponibilidad se muestran por separado.
 
-El catálogo define actualmente 71 capas y 1202 dispositivos configurados. Las fuentes densas y de eventos pueden crear puntos de lectura adicionales en ejecución.
+El catálogo define actualmente 71 capas y 1231 dispositivos configurados. Las fuentes densas y de eventos pueden crear puntos de lectura adicionales en ejecución.
 
 El mapa completo también ofrece **Imágenes de radar de NOAA**, un ráster de reflectividad NOAA/NWS MRMS fuera del recuento de capas de datos. La fila `radar` muestra el estado de las estaciones NEXRAD.
 
@@ -35,9 +35,9 @@ En `flood`, `usgs-rtfi-01` identifica puntos evaluados donde se ha superado prov
 | <span style="color:#c084fc">●</span> `#c084fc` | `smoke_forecast` | Pronóstico de humo | `eccc-smoke-seattle`, `eccc-smoke-toronto`, `eccc-smoke-calgary` |
 | <span style="color:#f472b6">●</span> `#f472b6` | `hf_absorption` | Absorción de radio HF | `swpc-drap-01` |
 | <span style="color:#3dd6c6">●</span> `#3dd6c6` | `weather` | Clima | `at-wx-wien-01`, `lt-wx-vilnius-01`, `lv-wx-riga-01`, `jp-wx-tokyo-01`, `cz-wx-praha-01`, `kr-wx-seoul-01` +265 |
-| <span style="color:#7ec8ff">●</span> `#7ec8ff` | `air` | Aire | `pl-aq-warsaw-01`, `de-aq-berlin-01`, `hk-aqhi-centralwestern-01`, `sg-psi-central-01` +160 |
+| <span style="color:#7ec8ff">●</span> `#7ec8ff` | `air` | Aire | `pl-aq-warsaw-01`, `de-aq-berlin-01`, `hk-aqhi-centralwestern-01`, `sg-psi-central-01` +175 |
 | <span style="color:#4ea8de">●</span> `#4ea8de` | `tide` | Marea | `kartverket-tide-bgo`, `geonet-coastal-auct`, `ea-tide-e70039`, `uhslc-01` +29 |
-| <span style="color:#38bdf8">●</span> `#38bdf8` | `river` | Ríos | `arso-river-1060`, `chmi-river-042000`, `lt-hydro-kaunas-01`, `lv-hydro-riga-01`, `ie-river-athlone-01` +169 |
+| <span style="color:#38bdf8">●</span> `#38bdf8` | `river` | Ríos | `arso-river-1060`, `chmi-river-042000`, `lt-hydro-kaunas-01`, `lv-hydro-riga-01`, `ie-river-athlone-01` +181 |
 | <span style="color:#22d3ee">●</span> `#22d3ee` | `river_forecast` | Previsión del nivel de los ríos | `nwps-pttp1`, `nwps-rmdv2`, `nwps-vckm6`, `nwps-dlrt2` |
 | <span style="color:#2563eb">●</span> `#2563eb` | `marine` | Marino | `ie-buoy-m2`, `au-wave-apollo-bay`, `fmi-marine-103976`, `cdip-pointreyes-01`, `ndbc-01`, `om-marine-01` +31 |
 | <span style="color:#84cc16">●</span> `#84cc16` | `ghg` | GEI | `icos-htm-01`, `icos-zsf-01`, `icos-lin-01` |
@@ -77,12 +77,12 @@ En `flood`, `usgs-rtfi-01` identifica puntos evaluados donde se ha superado prov
 | <span style="color:#67e8f9">●</span> `#67e8f9` | `sea_ice` | Hielo marino | `nsidc-ice-01` |
 | <span style="color:#ef4444">●</span> `#ef4444` | `land_temperature` | Temperatura terrestre | `lst-ottawa`, `lst-berlin`, `lst-delhi`, `lst-tokyo` +2 |
 | <span style="color:#38bdf8">●</span> `#38bdf8` | `aviation` | METAR aviación | `metar-kjfk-01`, `metar-klga-01`, `metar-kbos-01`, `metar-kord-01` +10 |
-| <span style="color:#f59e0b">●</span> `#f59e0b` | `road` | Clima vial | `fintraffic-road-01` |
+| <span style="color:#f59e0b">●</span> `#f59e0b` | `road` | Clima vial | `fintraffic-road-01`, `trafikverket-road-01` |
 | <span style="color:#64748b">●</span> `#64748b` | `rail` | Tráfico ferroviario | `entur-rail-vyg-01`, `fintraffic-rail-01` |
 | <span style="color:#d97706">●</span> `#d97706` | `drought` | Sequía | `usdm-01` |
 | <span style="color:#0284c7">●</span> `#0284c7` | `reservoir` | Reservoirs | `usbr-mead-01`, `usace-keys-01`, `usace-pine-01`, `usace-deni-01` +10 |
 | <span style="color:#facc15">●</span> `#facc15` | `uv` | UV forecast | `epa-uv-01` |
-| <span style="color:#fb923c">●</span> `#fb923c` | `road_events` | Avisos viales | `toronto-road-restrictions-01`, `ndw-road-srti-01`, `fintraffic-road-announcements-01`, `fintraffic-roadworks-01` +1 |
+| <span style="color:#fb923c">●</span> `#fb923c` | `road_events` | Avisos viales | `toronto-road-restrictions-01`, `ndw-road-srti-01`, `fintraffic-road-announcements-01`, `autobahn-road-warnings-01` +2 |
 | <span style="color:#a78bfa">●</span> `#a78bfa` | `aviation_hazards` | Pronósticos de riesgos aéreos | `awc-gairmet-01` |
 | <span style="color:#eab308">●</span> `#eab308` | `power_price` | Precio de la electricidad | `smard-price-de-lu`, `smard-price-at`, `smard-price-be`, `smard-price-no2` +11 |
 | <span style="color:#10b981">●</span> `#10b981` | `imagery` | Imágenes satelitales | `s2-tempelhof`, `s2-wannsee`, `s2-grandcanyon`, `s2-amazon` +1 |

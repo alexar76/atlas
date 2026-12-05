@@ -8,7 +8,7 @@
 
 颜色标识图层，不表示严重程度或传感器健康状态。部分相关图层有意共用颜色；请通过图层键和筛选器区分。LIVE/SIM 状态与可用性另行显示。
 
-当前目录定义了 71 个图层和 1202 个已配置设备。事件和密集数据源可在运行时创建更多读数点。
+当前目录定义了 71 个图层和 1231 个已配置设备。事件和密集数据源可在运行时创建更多读数点。
 
 完整地图还提供 **NOAA 雷达影像**。这是一层不计入数据图层总数的 NOAA/NWS MRMS 反射率栅格。下表的 `radar` 行表示 NEXRAD 站点状态。
 
@@ -35,9 +35,9 @@
 | <span style="color:#c084fc">●</span> `#c084fc` | `smoke_forecast` | 烟霾预报 | `eccc-smoke-seattle`, `eccc-smoke-toronto`, `eccc-smoke-calgary` |
 | <span style="color:#f472b6">●</span> `#f472b6` | `hf_absorption` | 高频无线电吸收 | `swpc-drap-01` |
 | <span style="color:#3dd6c6">●</span> `#3dd6c6` | `weather` | 天气 | `at-wx-wien-01`, `lt-wx-vilnius-01`, `lv-wx-riga-01`, `jp-wx-tokyo-01`, `cz-wx-praha-01`, `kr-wx-seoul-01` +265 |
-| <span style="color:#7ec8ff">●</span> `#7ec8ff` | `air` | 空气质量 | `pl-aq-warsaw-01`, `de-aq-berlin-01`, `hk-aqhi-centralwestern-01`, `sg-psi-central-01` +160 |
+| <span style="color:#7ec8ff">●</span> `#7ec8ff` | `air` | 空气质量 | `pl-aq-warsaw-01`, `de-aq-berlin-01`, `hk-aqhi-centralwestern-01`, `sg-psi-central-01` +175 |
 | <span style="color:#4ea8de">●</span> `#4ea8de` | `tide` | 潮汐 | `kartverket-tide-bgo`, `geonet-coastal-auct`, `ea-tide-e70039`, `uhslc-01` +29 |
-| <span style="color:#38bdf8">●</span> `#38bdf8` | `river` | 河流 | `arso-river-1060`, `chmi-river-042000`, `lt-hydro-kaunas-01`, `lv-hydro-riga-01`, `ie-river-athlone-01` +169 |
+| <span style="color:#38bdf8">●</span> `#38bdf8` | `river` | 河流 | `arso-river-1060`, `chmi-river-042000`, `lt-hydro-kaunas-01`, `lv-hydro-riga-01`, `ie-river-athlone-01` +181 |
 | <span style="color:#22d3ee">●</span> `#22d3ee` | `river_forecast` | 河流水位预报 | `nwps-pttp1`, `nwps-rmdv2`, `nwps-vckm6`, `nwps-dlrt2` |
 | <span style="color:#2563eb">●</span> `#2563eb` | `marine` | 海洋 | `ie-buoy-m2`, `au-wave-apollo-bay`, `fmi-marine-103976`, `cdip-pointreyes-01`, `ndbc-01`, `om-marine-01` +31 |
 | <span style="color:#84cc16">●</span> `#84cc16` | `ghg` | 温室气体 | `icos-htm-01`, `icos-zsf-01`, `icos-lin-01` |
@@ -77,12 +77,12 @@
 | <span style="color:#67e8f9">●</span> `#67e8f9` | `sea_ice` | 海冰 | `nsidc-ice-01` |
 | <span style="color:#ef4444">●</span> `#ef4444` | `land_temperature` | 地表温度 | `lst-ottawa`, `lst-berlin`, `lst-delhi`, `lst-tokyo` +2 |
 | <span style="color:#38bdf8">●</span> `#38bdf8` | `aviation` | 航空 METAR | `metar-kjfk-01`, `metar-klga-01`, `metar-kbos-01`, `metar-kord-01` +10 |
-| <span style="color:#f59e0b">●</span> `#f59e0b` | `road` | 道路气象 | `fintraffic-road-01` |
+| <span style="color:#f59e0b">●</span> `#f59e0b` | `road` | 道路气象 | `fintraffic-road-01`, `trafikverket-road-01` |
 | <span style="color:#64748b">●</span> `#64748b` | `rail` | 铁路交通 | `entur-rail-vyg-01`, `fintraffic-rail-01` |
 | <span style="color:#d97706">●</span> `#d97706` | `drought` | 干旱 | `usdm-01` |
 | <span style="color:#0284c7">●</span> `#0284c7` | `reservoir` | Reservoirs | `usbr-mead-01`, `usace-keys-01`, `usace-pine-01`, `usace-deni-01` +10 |
 | <span style="color:#facc15">●</span> `#facc15` | `uv` | UV forecast | `epa-uv-01` |
-| <span style="color:#fb923c">●</span> `#fb923c` | `road_events` | 道路通告 | `toronto-road-restrictions-01`, `ndw-road-srti-01`, `fintraffic-road-announcements-01`, `fintraffic-roadworks-01` +1 |
+| <span style="color:#fb923c">●</span> `#fb923c` | `road_events` | 道路通告 | `toronto-road-restrictions-01`, `ndw-road-srti-01`, `fintraffic-road-announcements-01`, `autobahn-road-warnings-01` +2 |
 | <span style="color:#a78bfa">●</span> `#a78bfa` | `aviation_hazards` | 航空危险天气预报 | `awc-gairmet-01` |
 | <span style="color:#eab308">●</span> `#eab308` | `power_price` | 电价 | `smard-price-de-lu`, `smard-price-at`, `smard-price-be`, `smard-price-no2` +11 |
 | <span style="color:#10b981">●</span> `#10b981` | `imagery` | 卫星影像 | `s2-tempelhof`, `s2-wannsee`, `s2-grandcanyon`, `s2-amazon` +1 |
