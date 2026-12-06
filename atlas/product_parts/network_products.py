@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timezone
 from typing import Any
 
 from ..geo import utc_now
@@ -232,18 +233,8 @@ def route_integrity(data: dict[str, Any], stations: list[dict[str, Any]]) -> dic
 # a recorded degraded status (positive evidence) and a sampling gap (no evidence).
 
 
-_DEGRADED_STATUS_WORDS = ("down", "out", "outage", "maint", "offline", "inop", "fail")
-
-
 def _radar_station_id(pin: dict[str, Any]) -> str:
     return str(pin.get("radar_id") or pin.get("station_id") or pin.get("id") or "")
-
-
-def _status_is_degraded(sample: dict[str, Any]) -> bool:
-    text = " ".join(
-        str(sample.get(key) or "") for key in ("status", "operability")
-    ).lower()
-    return any(word in text for word in products._DEGRADED_STATUS_WORDS)
 
 
 def observability_attest(
@@ -273,6 +264,16 @@ def observability_attest(
     max_km = max(1.0, min(max_km, 460.0))
     start = parse_iso(data.get("start"))
     end = parse_iso(data.get("end"))
+    try:
+        start_label = start.astimezone(timezone.utc).isoformat().replace("+00:00", "Z") if start else None
+        end_label = end.astimezone(timezone.utc).isoformat().replace("+00:00", "Z") if end else None
+    except OverflowError:
+        return {
+            "ok": False,
+            "capability_id": "atlas.observability.attest@v1",
+            "refuse_reason": "start or end is outside the supported UTC range",
+            "query": {"lat": lat, "lon": lon, "start": data.get("start"), "end": data.get("end")},
+        }
     if start is not None and end is not None and end < start:
         return {
             "ok": False,
@@ -285,8 +286,8 @@ def observability_attest(
         "lon": lon,
         "max_km": max_km,
         "event_id": event_id,
-        "start": start.strftime("%Y-%m-%dT%H:%M:%SZ") if start else None,
-        "end": end.strftime("%Y-%m-%dT%H:%M:%SZ") if end else None,
+        "start": start_label,
+        "end": end_label,
     }
 
     nearby: list[tuple[dict[str, Any], float]] = []
@@ -315,23 +316,27 @@ def observability_attest(
         }
 
     station_ids = [products._radar_station_id(pin) for pin, _ in nearby]
-    archived = store.window(
+    archived = store.summarize_window(
         layer="radar",
         station_ids=[s for s in station_ids if s],
         start=start,
         end=end,
     )
-    by_station: dict[str, list[dict[str, Any]]] = {}
-    for sample in archived["samples"]:
-        by_station.setdefault(str(sample.get("station_id") or ""), []).append(sample)
+    by_station = archived["stations"]
 
     radars: list[dict[str, Any]] = []
     degraded_total = 0
     for pin, dist in nearby:
         station_id = products._radar_station_id(pin)
-        samples = by_station.get(station_id, [])
-        degraded = [s for s in samples if products._status_is_degraded(s)]
-        degraded_total += len(degraded)
+        station_archive = by_station.get(station_id, {
+            "samples": 0,
+            "first_ts": None,
+            "last_ts": None,
+            "degraded_samples": 0,
+            "degraded_first_ts": None,
+            "degraded_last_ts": None,
+        })
+        degraded_total += station_archive["degraded_samples"]
         radars.append({
             **products._citation(pin),
             "station_id": station_id or None,
@@ -339,14 +344,7 @@ def observability_attest(
             "status_now": pin.get("status"),
             "operability_now": pin.get("operability"),
             "vcp_now": pin.get("vcp"),
-            "archive": {
-                "samples": len(samples),
-                "first_ts": samples[0]["ts"] if samples else None,
-                "last_ts": samples[-1]["ts"] if samples else None,
-                "degraded_samples": len(degraded),
-                "degraded_first_ts": degraded[0]["ts"] if degraded else None,
-                "degraded_last_ts": degraded[-1]["ts"] if degraded else None,
-            },
+            "archive": station_archive,
             "point_invoke": products._point_handoff(pin.get("id")),
         })
 

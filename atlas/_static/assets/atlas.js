@@ -70,6 +70,10 @@
     let viewportLayerRevision = 0;
     let lastBboxKey = "";
     let activePopup = null;
+    let detailRequest = null;
+    const radarHistory = mode === "full" ? global.AtlasRadarHistory?.mount(
+      el("radar-history"), { tr, locale: currentLocale },
+    ) : null;
     let sourceExpiryTimer = null;
     let drapResolution = null;
     let mapReady = false;
@@ -1128,6 +1132,8 @@
     }
 
     function closeDetail() {
+      detailRequest?.abort();
+      radarHistory?.close();
       const panel = el("detail");
       if (panel) panel.hidden = true;
       if (activePopup) {
@@ -1309,6 +1315,9 @@
     }
 
     async function openDetail(deviceId) {
+      detailRequest?.abort();
+      const request = new AbortController();
+      detailRequest = request;
       const panel = el("detail");
       if (panel && mode === "full") {
         panel.hidden = false;
@@ -1321,6 +1330,9 @@
         const actions = el("detail-actions");
         if (actions) { actions.innerHTML = ""; actions.hidden = true; }
         el("detail-meta").textContent = "";
+        const radarId = /^nexrad-site-([A-Za-z0-9_-]+)$/.exec(deviceId)?.[1];
+        if (radarId) radarHistory?.open(radarId);
+        else radarHistory?.close();
       }
       // The card needs a headline + metrics. Asking for the raw cluster made
       // argo-01 a 2.1 MB fetch to fill a sidebar; the pins already arrive via
@@ -1330,11 +1342,12 @@
       try {
         const r = await fetch(
           `/api/v1/stations/${encodeURIComponent(deviceId)}?brief=1`,
-          { headers: { accept: "application/json" } },
+          { headers: { accept: "application/json" }, signal: request.signal },
         );
         if (!r.ok) throw new Error("station " + r.status);
         detail = await r.json();
       } catch (err) {
+        if (request.signal.aborted) return;
         if (panel && mode === "full") {
           panel.classList.remove("loading");
           el("detail-summary").textContent = tr("detail.failed");
@@ -1342,6 +1355,7 @@
         console.warn("station fetch failed", deviceId, err);
         return;
       }
+      if (request.signal.aborted) return;
       try {
         if (snapshot && !COMPLETE_CLUSTERS.has(detail.parent_id) && !REGIONAL_PARENTS.has(detail.parent_id)
             && !String(deviceId).startsWith("noaa-airgap-")) {

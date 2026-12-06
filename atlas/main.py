@@ -17,6 +17,7 @@ import secrets
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any, AsyncIterator, Dict, List, Literal, Optional
 
@@ -463,6 +464,65 @@ async def monitor() -> dict[str, Any]:
 async def layers() -> dict[str, Any]:
     snap = aggregator.snapshot()
     return {"layers": snap.get("layers") or {}, "summary": snap.get("summary") or {}}
+
+
+RadarHistoryTimestamp = Annotated[str, Query(
+    pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+            r"(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$",
+    description="RFC 3339 timestamp with an explicit UTC offset",
+)]
+RadarStationId = Annotated[str, Query(max_length=96, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")]
+
+
+def _radar_history_range(start: str, end: str) -> tuple[datetime, datetime]:
+    try:
+        return (
+            datetime.fromisoformat(start).astimezone(timezone.utc),
+            datetime.fromisoformat(end).astimezone(timezone.utc),
+        )
+    except (ValueError, OverflowError):
+        raise HTTPException(status_code=422, detail="invalid start or end timestamp") from None
+
+
+@app.get("/api/v1/radar/status-history")
+def radar_status_history(
+    station_id: RadarStationId,
+    start: RadarHistoryTimestamp,
+    end: RadarHistoryTimestamp,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 1000,
+    cursor: Annotated[str | None, Query(min_length=1, max_length=512)] = None,
+) -> dict[str, Any]:
+    """Search locally recorded NEXRAD station status in an inclusive time window."""
+    from . import status_archive
+
+    start_at, end_at = _radar_history_range(start, end)
+    if start_at > end_at:
+        raise HTTPException(status_code=422, detail="start must be at or before end")
+    try:
+        return status_archive.ARCHIVE.search(
+            station_id, start=start_at, end=end_at, limit=limit, cursor=cursor,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@app.get("/api/v1/radar/status-timeline")
+def radar_status_timeline(
+    station_id: RadarStationId, start: RadarHistoryTimestamp, end: RadarHistoryTimestamp,
+) -> dict[str, Any]:
+    """Project locally archived NEXRAD observations and gaps onto a bounded timeline."""
+    from . import status_archive
+    from .radar_timeline import build_timeline
+    from .status_sampler import sampling_interval_s
+
+    start_at, end_at = _radar_history_range(start, end)
+    try:
+        return build_timeline(
+            status_archive.ARCHIVE, station_id, start=start_at, end=end_at,
+            gap_after_s=round(sampling_interval_s() * 1.5),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
 class ViewportBody(BaseModel):

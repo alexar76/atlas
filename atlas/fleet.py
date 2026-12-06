@@ -658,6 +658,8 @@ def expand_map_objects(
             values["longitude"] = lon
             values = {str(k): v for k, v in values.items() if v is not None}
             provenance = {k: row.get(k) for k in provenance_keys if row.get(k) is not None}
+            if layer == "radar" and station.get("stale"):
+                provenance["stale"] = True
             transport_event = layer in {"road_events", "aviation_hazards"}
             if (transport_event or layer in {"wildfire_perimeters", "volcanic_ash"}) and isinstance(row.get("geometry"), dict):
                 provenance["event_geometry"] = row["geometry"]
@@ -940,6 +942,9 @@ async def fetch_station_reading(
             raw_hs = r.get("hotspots")
             if isinstance(raw_hs, list):
                 hotspots = [h for h in raw_hs if isinstance(h, dict)]
+            elif meta["layer"] == "radar":
+                # A headline alone would reuse the previous station cluster as fresh.
+                raise RuntimeError(f"{device_id}: GAIA radar read has no station cluster")
             if meta["layer"] == "fire":
                 if fire_bbox is not None:
                     # Viewport densify — drain every packet in-bbox for the map.

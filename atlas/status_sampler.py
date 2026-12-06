@@ -4,14 +4,14 @@
 needs a writer that runs whether or not anyone is asking. Same shape as the watchbox
 delivery loop: env-gated, interval-driven, and a failing tick never kills the loop.
 
-Nothing here fetches anything itself — it asks the aggregator for the layer, exactly
-as a paid product would, so the archived samples are the same rows a buyer is served.
+The sampler asks the aggregator for the layer and records fresh station readings.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import os
 from typing import Any, Awaitable, Callable, Iterable
 
@@ -33,6 +33,15 @@ def _enabled() -> bool:
     )
 
 
+def sampling_interval_s(interval_s: float | None = None) -> float:
+    raw = interval_s if interval_s is not None else os.environ.get("ATLAS_STATUS_ARCHIVE_INTERVAL_S", DEFAULT_INTERVAL_S)
+    try:
+        interval = float(raw)
+    except (TypeError, ValueError):
+        return DEFAULT_INTERVAL_S
+    return max(30.0, interval) if math.isfinite(interval) else DEFAULT_INTERVAL_S
+
+
 class StatusSampler:
     """Append one status sample per station per tick, then prune periodically."""
 
@@ -46,15 +55,7 @@ class StatusSampler:
     ) -> None:
         self._fetch = fetch
         self._archive = archive if archive is not None else ARCHIVE
-        raw = (
-            interval_s
-            if interval_s is not None
-            else os.environ.get("ATLAS_STATUS_ARCHIVE_INTERVAL_S", DEFAULT_INTERVAL_S)
-        )
-        try:
-            self._interval = max(30.0, float(raw))
-        except (TypeError, ValueError):
-            self._interval = DEFAULT_INTERVAL_S
+        self._interval = sampling_interval_s(interval_s)
         self._layers = tuple(layers)
         self._ticks = 0
         self._task: asyncio.Task[None] | None = None
@@ -94,18 +95,23 @@ class StatusSampler:
         """One sample per station across the sampled layers. Returns samples written."""
         written = 0
         for layer in self._layers:
-            rows = list(await self._fetch({layer}))
+            rows = await self._fetch({layer})
             pins = [
                 row for row in rows
-                if isinstance(row, dict) and row.get("layer") == layer
+                if isinstance(row, dict)
+                and row.get("layer") == layer
+                and row.get("live") is True
+                and row.get("has_reading") is True
+                and not row.get("stale")
+                and (layer != "radar" or row.get("radar_id"))
             ]
             if not pins:
-                logger.info("status archive: no %s pins to sample this tick", layer)
+                logger.info("status archive: no fresh %s stations to sample this tick", layer)
                 continue
-            written += self._archive.append(layer, pins)
+            written += await asyncio.to_thread(self._archive.append, layer, pins)
         self._ticks += 1
         if self._ticks % DEFAULT_PRUNE_EVERY == 0:
-            dropped = self._archive.prune()
+            dropped = await asyncio.to_thread(self._archive.prune)
             if dropped:
                 logger.info("status archive pruned %d sample(s)", dropped)
         return written

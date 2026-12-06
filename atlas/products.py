@@ -111,11 +111,9 @@ from .product_parts.sky_products import (  # noqa: F401 - re-exported
     pv_irradiance_record,
 )
 from .product_parts.network_products import (  # noqa: F401 - re-exported
-    _DEGRADED_STATUS_WORDS,
     _radar_station_id,
     _ROUTE_HAZARD_LAYERS,
     _ROUTE_PLATFORM_LAYERS,
-    _status_is_degraded,
     observability_attest,
     route_integrity,
 )

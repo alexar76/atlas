@@ -5,6 +5,7 @@ missing half of the contract, and the ways enforcement must NOT misfire.
 """
 
 import importlib
+import os
 from pathlib import Path
 
 import pytest
@@ -245,6 +246,12 @@ def test_unwritable_directory_refuses_to_boot(monkeypatch, tmp_path):
     locked = tmp_path / "locked"
     locked.mkdir()
     locked.chmod(0o500)
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        # Root writes through 0500, so os.access is honest to say yes. Give the gate the answer
+        # any other user gets, so the refusal path is still exercised in root CI containers.
+        real_access = payment_gate.os.access
+        monkeypatch.setattr(payment_gate.os, "access", lambda p, mode: False if Path(p) == locked
+                            else real_access(p, mode))
     monkeypatch.setenv("ATLAS_TRIAL_DB_PATH", str(locked / "trials.db"))
     try:
         with pytest.raises(RuntimeError) as exc:

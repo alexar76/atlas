@@ -13,8 +13,11 @@ collapse is silent and it turns "we did not look" into "nothing was wrong".
 
 from __future__ import annotations
 
+import gzip
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from threading import Barrier
 from typing import Any
 
 import pytest
@@ -84,12 +87,12 @@ def _iso(dt: datetime) -> str:
 
 
 class TestArchiveMechanics:
-    def test_append_writes_one_line_per_station(self, archive):
+    def test_append_stores_one_observation_per_station(self, archive):
         written = archive.append("radar", [_radar("KTLX", *KTLX), _radar("KFDR", *KFDR)])
         assert written == 2
-        lines = archive.path.read_text(encoding="utf-8").strip().splitlines()
-        assert len(lines) == 2
-        first = json.loads(lines[0])
+        rows = archive.window(layer="radar")["samples"]
+        assert len(rows) == 2
+        first = rows[0]
         assert first["station_id"] == "KTLX"
         assert first["layer"] == "radar"
         assert first["values"]["radar_latency_s"] == 41.0
@@ -139,6 +142,17 @@ class TestArchiveMechanics:
         assert out["sample_count"] == 1
         assert out["archive_start"] == _iso(now - timedelta(days=1))
 
+    def test_default_retention_keeps_730_days(self, archive, monkeypatch):
+        monkeypatch.delenv("ATLAS_STATUS_ARCHIVE_DAYS", raising=False)
+        monkeypatch.delenv("ATLAS_STATUS_ARCHIVE_MAX_ROWS", raising=False)
+        now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+        for days in (731, 730, 500):
+            archive.append("radar", [_radar("KTLX", *KTLX)], ts=now - timedelta(days=days))
+        assert archive.prune(now=now) == 1
+        result = archive.window(layer="radar")
+        assert result["layer_sample_count"] == 2
+        assert result["archive_start"] == _iso(now - timedelta(days=730))
+
     def test_prune_caps_total_rows(self, archive, monkeypatch):
         monkeypatch.setenv("ATLAS_STATUS_ARCHIVE_MAX_ROWS", "3")
         now = datetime(2026, 8, 28, 12, 0, tzinfo=timezone.utc)
@@ -147,11 +161,53 @@ class TestArchiveMechanics:
         assert archive.prune(now=now) == 3
         assert archive.window(layer="radar")["sample_count"] == 3
 
-    def test_a_corrupt_line_never_breaks_a_read(self, archive):
-        archive.append("radar", [_radar("KTLX", *KTLX)])
-        with archive.path.open("a", encoding="utf-8") as fh:
-            fh.write("{not json\n\n")
-        assert archive.window(layer="radar")["sample_count"] == 1
+    @pytest.mark.parametrize("compressed", [False, True])
+    def test_legacy_rows_are_preserved_and_imported_once(self, archive, compressed):
+        records = [
+            {"ts": "2026-08-28T07:00:00+01:00", "layer": "radar", "station_id": "KTLX", "status": "Down"},
+            {"ts": "2026-08-28T06:00:00Z", "layer": "radar", "station_id": "KTLX", "status": "Operational"},
+        ]
+        legacy = archive.legacy_path
+        source = "\n".join(json.dumps(row) for row in records) + "\n{not json\n\n"
+        if compressed:
+            legacy = legacy.with_suffix(".jsonl.gz")
+            legacy.write_bytes(gzip.compress(source.encode()))
+        else:
+            legacy.write_text(source, encoding="utf-8")
+        original = legacy.read_bytes()
+        archive = StatusArchive(archive.path, legacy_path=legacy)
+        assert archive.window(layer="radar")["samples"] == records
+        reloaded = StatusArchive(archive.path, legacy_path=legacy)
+        assert reloaded.window(layer="radar")["samples"] == records
+        assert legacy.read_bytes() == original
+
+    def test_interrupted_legacy_import_rolls_back_before_retry(self, archive, monkeypatch):
+        sample = {"ts": "2026-08-28T06:00:00Z", "layer": "radar", "station_id": "KTLX"}
+        archive.legacy_path.write_text(json.dumps(sample) + "\n", encoding="utf-8")
+        import_legacy = archive._import_legacy
+
+        def interrupted(db):
+            import_legacy(db)
+            raise RuntimeError("import interrupted")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(archive, "_import_legacy", interrupted)
+            with pytest.raises(RuntimeError, match="import interrupted"):
+                archive.window(layer="radar")
+        assert archive.window(layer="radar")["samples"] == [sample]
+
+    def test_concurrent_openers_only_import_the_legacy_file_once(self, archive):
+        sample = {"ts": "2026-08-28T06:00:00Z", "layer": "radar", "station_id": "KTLX"}
+        archive.legacy_path.write_text(json.dumps(sample) + "\n", encoding="utf-8")
+        start = Barrier(4)
+
+        def read(_):
+            instance = StatusArchive(archive.path, legacy_path=archive.legacy_path)
+            start.wait(timeout=5)
+            return instance.window(layer="radar")["samples"]
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            assert list(pool.map(read, range(4))) == [[sample]] * 4
 
     def test_an_absent_archive_reads_as_empty_not_an_error(self, tmp_path):
         empty = StatusArchive(tmp_path / "nothing-here.jsonl")
@@ -171,6 +227,28 @@ class TestArchiveMechanics:
 
 
 class TestTheAttestationItself:
+    def test_long_window_includes_degraded_sample_after_old_row_limit(self, archive):
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        end = start + timedelta(minutes=10 * 20_000)
+        with archive.legacy_path.open("w", encoding="utf-8") as source:
+            for index in range(20_001):
+                sample = {
+                    "layer": "radar",
+                    "station_id": "KTLX",
+                    "ts": _iso(start + timedelta(minutes=index * 10)),
+                    "status": "Down" if index == 20_000 else "Operational",
+                }
+                source.write(json.dumps(sample) + "\n")
+        report = observability_attest(
+            {"lat": EVENT[0], "lon": EVENT[1], "start": _iso(start), "end": _iso(end)},
+            [_radar("KTLX", *KTLX)],
+            archive,
+        )
+        assert report["window_coverage"]["samples_in_window"] == 20_001
+        assert report["window_coverage"]["truncated"] is False
+        assert report["degraded_sample_count"] == 1
+        assert report["radars"][0]["archive"]["degraded_last_ts"] == _iso(end)
+
     def test_a_recorded_degraded_status_is_positive_evidence(self, archive):
         base = datetime(2026, 8, 20, 12, 0, tzinfo=timezone.utc)
         archive.append("radar", [_radar("KTLX", *KTLX)], ts=base)

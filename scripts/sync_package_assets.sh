@@ -73,6 +73,15 @@ if [[ "$DRIFT_N" -gt 0 ]]; then
 fi
 
 mkdir -p "$PKG" "$ROOT/atlas/_config"
-rsync -a --delete "$SRC/" "$PKG/"
+if command -v rsync >/dev/null 2>&1; then
+  rsync -a --delete "$SRC/" "$PKG/"
+else
+  # The same mirror without rsync (slim images and CI containers lack it). Every package-side
+  # file the source lacks was adopted or discarded above, so emptying the package copy loses
+  # nothing rsync --delete would have kept.
+  [[ -n "$PKG" && -d "$PKG" && "$PKG" == "$ROOT/atlas/_static" ]] || { echo "refusing: PKG=$PKG" >&2; exit 2; }
+  find "$PKG" -mindepth 1 -delete
+  cp -Rp "$SRC/." "$PKG/"
+fi
 cp -f "$ROOT/config/model_providers.example.yaml" "$ROOT/atlas/_config/"
 echo "synced → atlas/_static + atlas/_config"

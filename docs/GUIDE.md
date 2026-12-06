@@ -166,6 +166,45 @@ Returns `requested`, `cache_hits`, `stations`, and a full `snapshot`.
 
 Human-readable detail: `title`, `summary`, `metrics[]` (`label` / `value` / `hint`), `status_line`.
 
+### `GET /api/v1/radar/status-history`
+
+Search recorded NEXRAD station status by its exact `station_id` and an inclusive
+`start` and `end`. Use RFC 3339 timestamps with an explicit UTC offset. The optional
+`limit` is 1–1,000 (default 1,000). If the response includes a non-null `next_cursor`,
+repeat the same station and window with that value in `cursor` to fetch the next page.
+An empty result means the archive has no matching samples.
+
+The sampler records fresh NEXRAD observations about every ten minutes. The SQLite
+archive keeps 730 days by default and indexes station and time. On first use it
+imports the legacy JSONL in one transaction and leaves the source file intact.
+`ATLAS_STATUS_ARCHIVE_DB_PATH` selects the SQLite file and
+`ATLAS_STATUS_ARCHIVE_PATH` selects the legacy source (`.jsonl` or `.jsonl.gz`).
+The Compose defaults keep both on `/data`. An explicit positive
+`ATLAS_STATUS_ARCHIVE_MAX_ROWS` can shorten the recorded window.
+
+```bash
+curl -sG 'http://127.0.0.1:9330/api/v1/radar/status-history' \
+  --data-urlencode 'station_id=KTLX' \
+  --data-urlencode 'start=2026-11-01T00:00:00Z' \
+  --data-urlencode 'end=2026-11-01T23:59:59Z' \
+  --data-urlencode 'limit=100'
+```
+
+### NEXRAD history on the map
+
+Enable the NEXRAD status layer and click a radar. Use a preset or enter start
+and end times in UTC in its station card. The timeline distinguishes operational,
+degraded, unknown and missing status. Select a segment to read its time and
+reported status. On the focused timeline, use the arrow keys to move between
+segments and Home or End to jump to either boundary.
+
+The chart uses `GET /api/v1/radar/status-timeline` with `station_id`, `start` and
+`end`. It accepts a positive range of up to 730 days and excludes the end
+instant. A recorded status is shown until the next sample or until 1.5 sampling
+intervals have elapsed (15 minutes with the default sampler). Longer periods
+with many changes group the durations of each state into time buckets. A gap
+means ATLAS has no observation for that interval.
+
 ### `GET /api/v1/stream`
 
 SSE `event: snapshot` fan-out.

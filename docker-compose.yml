@@ -99,9 +99,12 @@ services:
       # that resets on `up --build` can never attest a window older than the last
       # deploy, which is the only kind of window a claims desk asks about.
       ATLAS_STATUS_ARCHIVE: ${ATLAS_STATUS_ARCHIVE:-1}
+      ATLAS_STATUS_ARCHIVE_DB_PATH: ${ATLAS_STATUS_ARCHIVE_DB_PATH:-/data/status-archive.sqlite3}
+      # On first use, copy this legacy JSONL archive into SQLite in one transaction.
       ATLAS_STATUS_ARCHIVE_PATH: ${ATLAS_STATUS_ARCHIVE_PATH:-/data/status-archive.jsonl}
       ATLAS_STATUS_ARCHIVE_INTERVAL_S: ${ATLAS_STATUS_ARCHIVE_INTERVAL_S:-600}
-      ATLAS_STATUS_ARCHIVE_DAYS: ${ATLAS_STATUS_ARCHIVE_DAYS:-120}
+      ATLAS_STATUS_ARCHIVE_DAYS: ${ATLAS_STATUS_ARCHIVE_DAYS:-730}
+      ATLAS_STATUS_ARCHIVE_MAX_ROWS: ${ATLAS_STATUS_ARCHIVE_MAX_ROWS:-0}
       ATLAS_FIRMS_HOTSPOT_LIMIT: ${ATLAS_FIRMS_HOTSPOT_LIMIT:-250000}
       ATLAS_FIRMS_MAP_PIN_LIMIT: ${ATLAS_FIRMS_MAP_PIN_LIMIT:-2000}
       # Production LLM — DeepSeek (deepseek-v4-pro). The provider keys come from
