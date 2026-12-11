@@ -13,7 +13,7 @@ from ..stations import LAYER_META
 # NOAA HMS analysis area: North America (Alaska and Canada to Mexico, Central America, Caribbean).
 _HMS_SOUTH, _HMS_NORTH, _HMS_WEST, _HMS_EAST = 5.0, 84.0, -170.0, -50.0
 
-# Border wait desk — tabular passenger thresholds (minutes). Not a forecast.
+# Border wait desk — tabular wait thresholds (minutes). Not a forecast.
 _BORDER_GO_NOW_MAX = 20.0
 _BORDER_CONSIDER_MAX = 45.0
 _BORDER_DEFAULT_ALT_KM = 100.0
@@ -686,15 +686,9 @@ def _border_wait_minutes(values: dict[str, Any], key: str) -> float | None:
     return None
 
 
-def _border_verdict(
-    *,
-    port_open: float | None,
-    passenger_min: float | None,
-    commercial_min: float | None,
-) -> str:
+def _border_verdict(port_open: float | None, decision: float | None) -> str:
     if port_open == 0:
         return "try_alt"
-    decision = passenger_min if passenger_min is not None else commercial_min
     if decision is None:
         return "unknown"
     if decision <= _BORDER_GO_NOW_MAX:
@@ -725,6 +719,7 @@ def _border_live_pins(stations: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def _border_row(
     station: dict[str, Any],
     *,
+    sort_by: str,
     distance_km: float | None = None,
     now: float | None = None,
 ) -> dict[str, Any]:
@@ -733,6 +728,7 @@ def _border_row(
     direction = _border_direction(device_id) or "unknown"
     passenger_min = _border_wait_minutes(values, "passenger_delay_min")
     commercial_min = _border_wait_minutes(values, "commercial_delay_min")
+    decision = commercial_min if sort_by == "commercial_min" or passenger_min is None else passenger_min
     port_open = values.get("port_open")
     port_open_f = float(port_open) if isinstance(port_open, (int, float)) else None
     lanes: dict[str, Any] | None = None
@@ -765,11 +761,7 @@ def _border_row(
         "port_open": port_open_f,
         "lanes": lanes,
         "age_sec": _border_age_sec(station, now=now),
-        "verdict": _border_verdict(
-            port_open=port_open_f,
-            passenger_min=passenger_min,
-            commercial_min=commercial_min,
-        ),
+        "verdict": _border_verdict(port_open_f, decision),
         "honesty": honesty,
         "source": station.get("source"),
     }
@@ -798,6 +790,16 @@ def border_wait_brief(data: dict[str, Any], stations: list[dict[str, Any]]) -> d
     }
     if point is not None:
         query["lat"], query["lon"] = point
+
+    sort_by = data.get("sort_by", "passenger_min")
+    if sort_by not in ("passenger_min", "commercial_min"):
+        return {
+            "ok": False,
+            "capability_id": "atlas.border.wait.brief@v1",
+            "refuse_reason": "sort_by must be passenger_min or commercial_min",
+            "query": query,
+        }
+    query["sort_by"] = sort_by
 
     if not crossing_id and point is None:
         return {
@@ -864,7 +866,7 @@ def border_wait_brief(data: dict[str, Any], stations: list[dict[str, Any]]) -> d
                 "query": query,
             }
 
-    primary_row = _border_row(primary, distance_km=primary_km, now=now)
+    primary_row = _border_row(primary, sort_by=sort_by, distance_km=primary_km, now=now)
     try:
         plat, plon = float(primary["lat"]), float(primary["lon"])
     except (TypeError, ValueError, KeyError):
@@ -889,10 +891,11 @@ def border_wait_brief(data: dict[str, Any], stations: list[dict[str, Any]]) -> d
             continue
         if dist > max_alt_km:
             continue
-        alts.append(_border_row(station, distance_km=dist, now=now))
+        alts.append(_border_row(station, sort_by=sort_by, distance_km=dist, now=now))
     alts.sort(
         key=lambda row: (
-            float("inf") if row.get("passenger_min") is None else float(row["passenger_min"]),
+            sort_by == "commercial_min" and row["port_open"] == 0,
+            float("inf") if row[sort_by] is None else row[sort_by],
             float(row.get("distance_km") or 0.0),
             str(row.get("crossing_id") or ""),
         )
@@ -905,6 +908,7 @@ def border_wait_brief(data: dict[str, Any], stations: list[dict[str, Any]]) -> d
         if isinstance(src, str) and src and src not in sources:
             sources.append(src)
 
+    verdict_basis = "commercial" if sort_by == "commercial_min" else "passenger (else commercial)"
     payload: dict[str, Any] = {
         "ok": True,
         "capability_id": "atlas.border.wait.brief@v1",
@@ -941,7 +945,7 @@ def border_wait_brief(data: dict[str, Any], stations: list[dict[str, Any]]) -> d
             "CBP waits are U.S.-bound only; CBSA waits are Canada-bound only — never merge them into one queue.",
             "CBSA publishes no lane counts; a null lane field is honesty, not a closed lane.",
             "Delays are agency estimates at approximate map positions; not a crossing order or ETA guarantee.",
-            "Verdict uses fixed passenger (else commercial) minute thresholds: "
+            f"Verdict uses fixed {verdict_basis} minute thresholds: "
             f"go_now ≤{_BORDER_GO_NOW_MAX:.0f}, consider_wait ≤{_BORDER_CONSIDER_MAX:.0f}, else try_alt.",
         ],
         "summary": (

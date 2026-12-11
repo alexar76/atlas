@@ -987,6 +987,7 @@ class BorderWaitBriefBody(BaseModel):
     direction: Optional[str] = Field(None, min_length=1, max_length=32)
     direction_preference: Optional[str] = Field(None, min_length=1, max_length=32)
     max_alt_km: Optional[float] = Field(None, ge=1, le=500)
+    sort_by: Literal["passenger_min", "commercial_min"] = "passenger_min"
 
 
 class FireIncidentNearBody(BaseModel):

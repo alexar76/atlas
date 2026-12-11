@@ -121,6 +121,33 @@ class TestBorderWaitBrief:
         assert "cbsa-wait-peace-bridge" not in alt_ids
         assert out["alts"][0]["verdict"] == "try_alt"
 
+    def test_commercial_sort_and_verdict_use_truck_waits(self):
+        def near(label, passenger, commercial, port_open=1):
+            return _pin(f"cbp-wait-{label}", lat=42.9, lon=-78.9, passenger=passenger,
+                        commercial=commercial, port_open=port_open)
+
+        stations = [PEACE_CBP, near("slow", 1, 60), near("fast", 40, 0),
+                    near("unknown", 2, None), near("closed", 3, 0, port_open=0)]
+        query = {"crossing_id": PEACE_CBP["id"]}
+        default = border_wait_brief(query, stations)
+        assert default["alts"][0]["crossing_id"] == "cbp-wait-slow"
+        assert default["verdict"] == "go_now"
+
+        truck = invoke_product("atlas.border.wait.brief@v1", {**query, "sort_by": "commercial_min"}, stations)
+        assert truck["query"]["sort_by"] == "commercial_min"
+        assert truck["verdict"] == "consider_wait"
+        assert [(a["crossing_id"], a["verdict"]) for a in truck["alts"]] == [
+            ("cbp-wait-fast", "go_now"), ("cbp-wait-slow", "try_alt"),
+            ("cbp-wait-unknown", "unknown"), ("cbp-wait-closed", "try_alt"),
+        ]
+
+    def test_invalid_sort_refused_by_schema_and_product(self):
+        data = {"crossing_id": PEACE_CBP["id"], "sort_by": "bad"}
+        schema = CAP_BY_ID["atlas.border.wait.brief@v1"]["input_schema"]
+        with pytest.raises(jsonschema.ValidationError):
+            jsonschema.validate(data, schema)
+        assert not border_wait_brief(data, [PEACE_CBP])["ok"]
+
     def test_closed_port_is_try_alt_not_go_now(self):
         closed = _pin("cbp-wait-071201", lat=45.01, lon=-73.45, passenger=5.0, port_open=0.0)
         out = border_wait_brief({"crossing_id": "cbp-wait-071201"}, [closed])

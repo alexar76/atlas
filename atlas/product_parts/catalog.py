@@ -496,6 +496,13 @@ PRODUCT_CAPS: list[dict[str, Any]] = [
                     "description": "Optional preference: us_bound / canada_bound (aliases: us, cbp, canada, cbsa)",
                 },
                 "direction_preference": {"type": "string"},
+                "sort_by": {
+                    "type": "string",
+                    "enum": ["passenger_min", "commercial_min"],
+                    "default": "passenger_min",
+                    "description": "Order alternatives by passenger or truck waiting minutes. Commercial mode "
+                                   "uses truck waits for verdicts and puts closed or unreported crossings last.",
+                },
                 "max_alt_km": {
                     "type": "number",
                     "minimum": 1,
