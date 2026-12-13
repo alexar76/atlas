@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-13
+
+### Fixed
+
+- Restored access to prepaid accounts issued before the switch to PBKDF2. ATLAS
+  recognizes both legacy SHA-256 fingerprints and current PBKDF2 fingerprints
+  without rewriting the ledger. Existing keys and balances need no migration.
+  Disabled accounts and keys that match two accounts are rejected.
+- Aligned the container requirements for FastAPI and Starlette with the package
+  requirements.
+
+### Upgrade notes
+
+- New keys still use PBKDF2. Older servers that only understand SHA-256 cannot
+  recognize those keys after a downgrade.
+
+## [0.5.1] - 2026-12-13
+
+### Changed
+
+- Removed the `orjson` dependency and switched API error responses to the
+  standard JSON response class.
+
 ## [0.5.0] - 2026-11-22
 
 ### Added

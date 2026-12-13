@@ -14,6 +14,7 @@ of serving a paid product it cannot record.
 
 from __future__ import annotations
 
+import hashlib
 import importlib
 import sqlite3
 import threading
@@ -356,6 +357,36 @@ def test_a_key_is_never_stored_in_the_clear(rail):
     raw = credits.db_path().read_bytes()
     assert account["api_key"].encode() not in raw
     assert credits.hash_key(account["api_key"]).encode() in raw
+
+
+def test_existing_keys_keep_their_balance_and_rollback_compatibility(rail):
+    gate, credits = rail
+    buyer = credits.create_account(grant_usd=1.0)
+    key, account_id = buyer["api_key"], buyer["account_id"]
+    legacy = hashlib.sha256(key.encode()).hexdigest()
+    assert legacy != credits.hash_key(key)
+    with sqlite3.connect(credits.db_path()) as db:
+        db.execute("UPDATE credit_accounts SET key_hash = ? WHERE account_id = ?", (legacy, account_id))
+
+    assert credits.resolve(" " + key + " ") == account_id
+    assert credits.resolve(key + "x") == ""
+    assert _buy(gate, key) is None
+    assert credits.balance_usd(account_id) == pytest.approx(1.0 - PRICE)
+    assert gate.quota("ip:203.0.113.7")["used"] == 0
+    credits.set_status(account_id, "disabled")
+    assert credits.resolve(key) == ""
+    with sqlite3.connect(credits.db_path()) as db:
+        assert db.execute("SELECT key_hash FROM credit_accounts").fetchone() == (legacy,)
+
+
+def test_a_key_matching_two_accounts_cannot_select_a_wallet(rail):
+    _gate, credits = rail
+    key = credits.create_account()["api_key"]
+    other = credits.create_account()
+    with sqlite3.connect(credits.db_path()) as db:
+        db.execute("UPDATE credit_accounts SET key_hash = ? WHERE account_id = ?",
+                   (hashlib.sha256(key.encode()).hexdigest(), other["account_id"]))
+    assert credits.resolve(key) == ""
 
 
 def test_the_published_price_survives_the_round_trip_exactly(rail):

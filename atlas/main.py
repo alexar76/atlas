@@ -25,7 +25,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import HTMLResponse, ORJSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -183,7 +183,6 @@ force_limiter = RateLimiter(settings.rate_limit_force_per_min)
 app = FastAPI(
     title="ATLAS",
     version=__version__,
-    default_response_class=ORJSONResponse,
     lifespan=lifespan,
 )
 
@@ -338,8 +337,8 @@ class OperatorRequired(Exception):
 
 
 @app.exception_handler(OperatorRequired)
-async def _operator_required_handler(_request: Request, exc: OperatorRequired) -> ORJSONResponse:
-    return ORJSONResponse(
+async def _operator_required_handler(_request: Request, exc: OperatorRequired) -> JSONResponse:
+    return JSONResponse(
         {"detail": exc.detail},
         status_code=401,
         headers={"WWW-Authenticate": 'X-Atlas-Token realm="atlas"'},
@@ -392,15 +391,15 @@ async def rate_limit_middleware(request: Request, call_next):
     ):
         ip = _client_ip(request)
         if not await limiter.allow(ip):
-            return ORJSONResponse({"ok": False, "error": "rate_limited"}, status_code=429)
+            return JSONResponse({"ok": False, "error": "rate_limited"}, status_code=429)
         if path.startswith("/api/ai/") and request.method == "POST":
             if not await ai_limiter.allow(_ai_rate_key(ip)):
-                return ORJSONResponse(
+                return JSONResponse(
                     {"ok": False, "error": "rate_limited", "scope": "ai"},
                     status_code=429,
                 )
             if not _ai_budget_available():
-                return ORJSONResponse(
+                return JSONResponse(
                     {"ok": False, "error": "rate_limited", "scope": "ai_hourly_budget"},
                     status_code=429,
                 )

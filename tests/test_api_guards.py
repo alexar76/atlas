@@ -15,6 +15,22 @@ from atlas.main import RateLimiter
 
 
 @pytest.mark.asyncio
+async def test_normal_and_guard_responses_work_without_orjson(client, monkeypatch):
+    # A developer's FastAPI extras may provide an encoder absent from the image.
+    monkeypatch.setattr("fastapi.responses.orjson", None, raising=False)
+    monkeypatch.setattr(main_mod, "limiter", RateLimiter(1))
+
+    health = await client.get("/health")
+    assert health.status_code == 200 and health.json()["service"] == "atlas"
+    refused = await client.get("/api/v1/watchboxes")
+    assert refused.status_code == 401 and refused.json()["detail"]
+    assert refused.headers["www-authenticate"] == 'X-Atlas-Token realm="atlas"'
+    limited = await client.get("/api/v1/watchboxes")
+    assert limited.status_code == 429
+    assert limited.json() == {"ok": False, "error": "rate_limited"}
+
+
+@pytest.mark.asyncio
 async def test_force_viewport_is_budgeted(client, monkeypatch):
     monkeypatch.setattr(main_mod, "force_limiter", RateLimiter(2))
     body = {"west": 12.0, "south": 52.0, "east": 14.0, "north": 53.0, "force": True}

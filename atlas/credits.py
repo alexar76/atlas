@@ -331,14 +331,18 @@ def resolve(api_key: str) -> str:
     key = (api_key or "").strip()
     if not key:
         return ""
+    # Older ledgers store SHA-256 fingerprints of minted random tokens. Read
+    # those accounts without rewriting them so a rollback can still serve them.
+    # All newly issued tokens use hash_key(). Refuse ambiguous ownership.
+    legacy = hashlib.sha256(key.encode("utf-8")).hexdigest()
     with _ledger() as conn:
-        row = conn.execute(
-            "SELECT account_id, status FROM credit_accounts WHERE key_hash = ?",
-            (hash_key(key),),
-        ).fetchone()
-    if not row or str(row["status"] or "active") != "active":
+        rows = conn.execute(
+            "SELECT account_id, status FROM credit_accounts WHERE key_hash IN (?, ?)",
+            (hash_key(key), legacy),
+        ).fetchall()
+    if len(rows) != 1 or rows[0]["status"] != "active":
         return ""
-    return str(row["account_id"])
+    return str(rows[0]["account_id"])
 
 
 def account(account_id: str) -> dict[str, Any] | None:
