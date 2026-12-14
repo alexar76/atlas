@@ -28,6 +28,33 @@ log = logging.getLogger("atlas.fleet")
 
 InvokeFn = Callable[..., Awaitable[Optional[dict[str, Any]]]]
 
+PAUSE_MESSAGES = {
+    "no_warning": "No warning in the current bulletin · not an all-clear",
+    "bulletin_refresh": "Waiting for the latest flood bulletin",
+    "no_coverage": "Territory missing from the current bulletin",
+    "stale_bulletin": "Flood bulletin outside the freshness window",
+    "no_fresh_ingest": "Waiting for fresh operator telemetry",
+    "catalog_warming": "Waiting for the first drought catalog",
+}
+
+
+def read_pause(device_id: str, device: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Only accept short-lived advice for the specific source that issued it."""
+    hint = (device or {}).get("read_pause")
+    if not isinstance(hint, dict):
+        return None
+    until, reason = hint.get("until"), hint.get("reason")
+    now = time.time()
+    if type(until) not in (int, float) or not now < until <= now + 120:
+        return None
+    if device_id.startswith("vic-") and reason in ("no_warning", "no_coverage", "stale_bulletin", "bulletin_refresh"):
+        return {"reason": reason, "until": until}
+    if device_id.startswith("feeder-") and reason == "no_fresh_ingest":
+        return {"reason": reason, "until": until}
+    if device_id == "usdm-01" and reason == "catalog_warming":
+        return {"reason": reason, "until": until}
+    return None
+
 
 def relay_cache_fields(device_id: str, reading: dict[str, Any]) -> dict[str, Any]:
     """GAIA can serve a cached inventory or USDM survey under a new signature."""

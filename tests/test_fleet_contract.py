@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 
 import httpx
 import pytest
@@ -23,6 +24,7 @@ async def gateway(settings, monkeypatch):
         "fintraffic-road-01", "trafikverket-road-01", "s2-tempelhof",
         "imerg-01", "soil-berlin", "lst-berlin", "gfm-flood-01",
         "frost-blindern-01", "om-wx-01", "usgs-wq-01", "firms-fire-01",
+        "vic-meuse-01", "feeder-adsb-01", "usdm-01",
     )}
     for module in (aggregator, fleet):
         monkeypatch.setattr(module, "STATION_CATALOG", catalog)
@@ -54,6 +56,92 @@ async def gateway(settings, monkeypatch):
         yield agg, status, calls, failing
     finally:
         await agg.stop()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("device", "reason"), [
+    ("vic-meuse-01", "no_warning"), ("vic-meuse-01", "no_coverage"),
+    ("vic-meuse-01", "stale_bulletin"), ("feeder-adsb-01", "no_fresh_ingest"),
+    ("vic-meuse-01", "bulletin_refresh"),
+    ("usdm-01", "catalog_warming"),
+])
+async def test_registered_source_pause_withdraws_cached_pin_and_resumes(gateway, device, reason):
+    agg, status, calls, _ = gateway
+    agg.settings.warm_all_on_fleet = False
+    status.update(inventory(device))
+    await agg.refresh_fleet()
+    assert (await agg.station_detail(device, fresh=True))["has_reading"]
+    calls.clear()
+    status["devices"][0]["read_pause"] = {"reason": reason, "until": time.time() + 60}
+    snap = await agg.refresh_fleet()
+    pin = next(s for s in snap["stations"] if s["id"] == device)
+    assert pin["registered"] and not pin["online"] and not pin["has_reading"]
+    assert pin["read_pause"]["reason"] == reason
+    detail = await agg.station_detail(device, fresh=True)
+    assert detail["registered"] and not detail["refreshing"]
+    assert "not registered" not in detail["status_line"]
+    assert not calls and device not in agg._readings
+    status.update(inventory(device))
+    await agg.refresh_fleet()
+    assert (await agg.station_detail(device))["has_reading"]
+    assert calls
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reason,seconds", [
+    ("no_warning", -1), ("no_warning", 999999),
+    ("untrusted", 30), ("no_fresh_ingest", 30),
+])
+async def test_invalid_or_expired_pause_does_not_hide_warning(gateway, reason, seconds):
+    agg, status, calls, _ = gateway
+    status.update(inventory("vic-meuse-01"))
+    status["devices"][0]["read_pause"] = {"reason": reason, "until": time.time() + seconds}
+    await agg.refresh_fleet()
+    assert (await agg.station_detail("vic-meuse-01", fresh=True))["has_reading"]
+    assert calls
+
+
+def test_non_finite_pause_is_ignored():
+    for until in (float("nan"), float("inf"), True, "soon"):
+        row = {"read_pause": {"reason": "no_warning", "until": until}}
+        assert fleet.read_pause("vic-meuse-01", row) is None
+
+
+@pytest.mark.asyncio
+async def test_pause_expires_even_when_next_poll_does_not_arrive(gateway, monkeypatch):
+    agg, status, calls, _ = gateway
+    agg.settings.warm_all_on_fleet = False
+    did = "vic-meuse-01"
+    status.update(inventory(did))
+    now = time.time()
+    status["devices"][0]["read_pause"] = {"reason": "no_warning", "until": now + 30}
+    await agg.refresh_fleet()
+    assert not calls
+    monkeypatch.setattr(time, "time", lambda: now + 31)
+    pin = next(s for s in agg.snapshot()["stations"] if s["id"] == did)
+    assert "read_pause" not in pin and not pin["online"]
+    assert (await agg.station_detail(did))["has_reading"]
+    assert calls
+
+
+@pytest.mark.asyncio
+async def test_warm_batch_publishes_only_to_active_listeners(gateway, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    agg, _, _, _ = gateway
+    publish = AsyncMock()
+    monkeypatch.setattr(agg, "_publish", publish)
+    agg._kick_warm(["om-wx-01"])
+    await agg._warm_task
+    publish.assert_not_awaited()
+    agg._readings.clear()
+    q = agg.subscribe()
+    try:
+        agg._kick_warm(["om-wx-01"])
+        await agg._warm_task
+        publish.assert_awaited_once()
+    finally:
+        agg.unsubscribe(q)
 
 
 @pytest.mark.asyncio

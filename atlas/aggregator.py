@@ -74,6 +74,7 @@ class Aggregator:
         self._quake_trail: list[dict[str, Any]] = []
         self._fleet_by_id: dict[str, dict[str, Any]] = {}
         self._fleet_complete = False
+        self._paused_ids: set[str] = set()
         self._sem = asyncio.Semaphore(self.settings.gaia_concurrency)
         #: Dense-pin exact reads (argo floats, GNSS stations) — cached and de-duplicated.
         #:
@@ -259,10 +260,17 @@ class Aggregator:
             self._fire_global_matched = int(matched)
             self._fire_global_matched_at = float(at)
 
+    def _read_pause(self, pin_id: str) -> dict[str, Any] | None:
+        if not self._fleet_complete:
+            return None
+        return fleet_mod.read_pause(pin_id, self._fleet_by_id.get(pin_id))
+
     def _can_read(self, pin_id: str) -> bool:
         # A counted GAIA status lists all devices, including offline ones.
         # A legacy, uncounted status only establishes positive registrations.
-        return not self._fleet_complete or fleet_mod.gaia_device_id(pin_id) in self._fleet_by_id
+        return not self._fleet_complete or (
+            fleet_mod.gaia_device_id(pin_id) in self._fleet_by_id and self._read_pause(pin_id) is None
+        )
 
     def _catalog_ids(self) -> list[str]:
         # A cold or failed first poll is no reason for Analyst to probe
@@ -307,7 +315,11 @@ class Aggregator:
                     await self._ensure_readings(
                         stale[start:start + batch_size], force=False
                     )
-                    await self._publish()
+                    # The next snapshot merges the current reading store. With
+                    # no listeners there is no need to rebuild the whole map
+                    # for every small batch of background reads.
+                    if self._subscribers:
+                        await self._publish()
                     await asyncio.sleep(0)
             except asyncio.CancelledError:
                 raise
@@ -432,7 +444,11 @@ class Aggregator:
             # Drop previously expanded event pins; parents carry hotspots[].
             if sid.startswith(fleet_mod.DENSE_PIN_PREFIXES):
                 continue
-            base.append(dict(s))
+            pin = dict(s)
+            if "read_pause" in pin and not self._read_pause(sid):
+                pin.pop("read_pause")
+                pin["headline"] = "—"
+            base.append(pin)
         by_id = {str(s["id"]): s for s in base}
         for device_id, entry in self._store.entries.items():
             station = entry.get("station")
@@ -478,7 +494,8 @@ class Aggregator:
         }
         snap["_source_expiry"] = min(
             (expiry for station in by_id.values()
-             for expiry in (source_reading_expiry(station), source_cluster_next_expiry(station, now=wall_now))
+             for expiry in (source_reading_expiry(station), source_cluster_next_expiry(station, now=wall_now),
+                            (station.get("read_pause") or {}).get("until"))
              if expiry is not None),
             default=float("inf"),
         )
@@ -764,11 +781,16 @@ class Aggregator:
         }
 
     def _pin_from_catalog(self, device_id: str, fleet_dev: dict[str, Any] | None = None) -> dict[str, Any]:
-        return fleet_mod.pin_from_catalog(
+        pause = self._read_pause(device_id)
+        pin = fleet_mod.pin_from_catalog(
             device_id,
             fleet_dev=fleet_dev or self._fleet_by_id.get(device_id),
-            cached=self._store.get_station(device_id),
+            cached=None if pause else self._store.get_station(device_id),
         )
+        if pause:
+            pin["read_pause"] = pause
+            pin["headline"] = fleet_mod.PAUSE_MESSAGES[pause["reason"]]
+        return pin
 
     def _remember_quake(self, station: dict[str, Any]) -> None:
         self._quake_trail = fleet_mod.remember_quake(
@@ -787,6 +809,13 @@ class Aggregator:
         was_complete = self._fleet_complete
         self._fleet_by_id = devices
         self._fleet_complete = counted
+        # A territory can stop reporting, or resume, without registration
+        # changing. Withdraw old values and clear any miss left by a late read.
+        paused = {did for did, row in devices.items() if "read_pause" in row and self._read_pause(did)}
+        for did in paused | self._paused_ids:
+            if self._store.entries.pop(did, None) is not None:
+                self._store.rev += 1
+        self._paused_ids = paused
         if not counted or (was_complete and previous.keys() == devices.keys()):
             return
 
@@ -1881,7 +1910,11 @@ class Aggregator:
         # A poll can withdraw the device while a detail request is in flight.
         if not self._can_read(device_id):
             detail = build_detail(self._pin_from_catalog(device_id), cached=False, age_ms=-1)
-            detail.update(refreshing=False, status_line="not registered on this GAIA gateway")
+            pause = self._read_pause(device_id)
+            if pause:
+                detail.update(refreshing=False, read_pause=pause, status_line=fleet_mod.PAUSE_MESSAGES[pause["reason"]])
+            else:
+                detail.update(refreshing=False, status_line="not registered on this GAIA gateway")
             return detail
         if not stations:
             cached_station = self._store.get_station(device_id)
