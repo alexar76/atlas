@@ -29,6 +29,16 @@ log = logging.getLogger("atlas.fleet")
 InvokeFn = Callable[..., Awaitable[Optional[dict[str, Any]]]]
 
 
+def relay_cache_fields(device_id: str, reading: dict[str, Any]) -> dict[str, Any]:
+    """GAIA can serve a cached inventory or USDM survey under a new signature."""
+    if device_id not in {"gnss-ga-01", "usdm-01"}:
+        return {}
+    age = reading.get("cache_age_s")
+    if type(age) not in (int, float) or not 0 <= age <= time.time():
+        age = None
+    return {"stale": reading.get("cache_stale") is True, "cache_age_s": age}
+
+
 def upstream_evidence(output: dict[str, Any] | None) -> dict[str, Any]:
     """Keep the compact GAIA proof chain that accompanied a relayed reading."""
     if not isinstance(output, dict):
@@ -658,8 +668,14 @@ def expand_map_objects(
             values["longitude"] = lon
             values = {str(k): v for k, v in values.items() if v is not None}
             provenance = {k: row.get(k) for k in provenance_keys if row.get(k) is not None}
-            if layer == "radar" and station.get("stale"):
-                provenance["stale"] = True
+            if "cache_age_s" in station:
+                provenance.update(stale=bool(station.get("stale")),
+                                  cache_age_s=station["cache_age_s"],
+                                  reading_age_ms=station.get("reading_age_ms", -1))
+            elif station.get("stale"):
+                # A failed GAIA invoke leaves the previous cluster in ATLAS.
+                # Its points must not become fresh again when expanded.
+                provenance.update(stale=True, reading_age_ms=station.get("reading_age_ms", -1))
             transport_event = layer in {"road_events", "aviation_hazards"}
             if (transport_event or layer in {"wildfire_perimeters", "volcanic_ash"}) and isinstance(row.get("geometry"), dict):
                 provenance["event_geometry"] = row["geometry"]
@@ -746,12 +762,18 @@ def expand_fire_hotspots(
 
 
 def parse_fleet_devices(fleet: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
-    devices_raw = (fleet or {}).get("devices") if isinstance(fleet, dict) else None
+    """Reject partial inventories before absence can suppress a registered device."""
+    if not isinstance(fleet, dict) or not isinstance(fleet.get("devices"), list):
+        return {}
+    devices_raw = fleet["devices"]
+    if "count" in fleet and (type(fleet["count"]) is not int or fleet["count"] != len(devices_raw)):
+        return {}
     devices_by_id: dict[str, dict[str, Any]] = {}
-    if isinstance(devices_raw, list):
-        for d in devices_raw:
-            if isinstance(d, dict) and d.get("device_id"):
-                devices_by_id[str(d["device_id"])] = d
+    for row in devices_raw:
+        did = row.get("device_id") if isinstance(row, dict) else None
+        if not isinstance(did, str) or not did or did != did.strip() or did in devices_by_id:
+            return {}
+        devices_by_id[did] = row
     return devices_by_id
 
 
@@ -871,6 +893,7 @@ async def fetch_station_reading(
     # a real list (possibly empty), which is authoritative and clears stale data.
     hotspots: list[dict[str, Any]] | None = None
     transport_times: dict[str, str] = {}
+    cache_fields: dict[str, Any] = {}
     site = str(fleet_dev.get("site") or "")
     extra: dict[str, Any] = {}
     if meta["layer"] == "fire":
@@ -932,6 +955,7 @@ async def fetch_station_reading(
         evidence = upstream_evidence(reading)
         r = reading.get("reading") if isinstance(reading.get("reading"), dict) else reading
         if isinstance(r, dict):
+            cache_fields = relay_cache_fields(device_id, r)
             vals = r.get("values")
             if isinstance(vals, dict):
                 values = {str(k): v for k, v in vals.items()}
@@ -1014,6 +1038,7 @@ async def fetch_station_reading(
         "has_reading": bool(values),
         "cluster_parent": meta["layer"] in DENSE_EVENT_LAYERS or hotspots is not None,
         "fetched_at": utc_now(),
+        **cache_fields,
     }
     if evidence:
         station["upstream_evidence"] = evidence

@@ -136,7 +136,9 @@ def build_layer_counts(
     for layer in layer_keys:
         rows = grouped.get(str(layer), [])
         total_sources = len(rows)
-        live_sources = sum(1 for row in rows if row.get("online"))
+        # A relay cache or a failed refresh can leave last-known pins on
+        # the map. Count those points without claiming the source is live.
+        live_sources = sum(1 for row in rows if row.get("online") and not row.get("stale"))
         has_cluster = any(
             normalized_hotspots(row) is not None
             or any(key in row for key in ("hotspot_count", "hotspot_matched"))
@@ -166,7 +168,9 @@ def build_layer_counts(
                 status = "unavailable"
         else:
             count = sum(1 for row in rows if is_actionable_station(row))
-            if count == total_sources and total_sources:
+            if count and not live_sources:
+                status = "stale"
+            elif count == live_sources == total_sources and total_sources:
                 status = "live"
             elif count:
                 status = "partial"

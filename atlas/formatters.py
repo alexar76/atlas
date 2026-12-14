@@ -964,27 +964,34 @@ def build_detail(
             "Obtain an official aviation weather briefing for flight decisions."
         )
 
+    stale = bool(station.get("stale"))
     bits: list[str] = []
     mode = str(station.get("mode") or ("live" if station.get("live") else "sim"))
-    if mode == "live" and station.get("live"):
+    if stale:
+        # The map popup shows the headline, the side panel the status line.
+        station = {**station, "headline": f"Stale · {hl}"}
+        cached = True
+        bits.append("stale relay cache" if "cache_age_s" in station else "stale cached reading")
+        if age_ms >= 0:
+            bits.append(f"{age_ms // 1000}s old")
+    elif mode == "live" and station.get("live"):
         bits.append("LIVE public-API relay")
     elif mode == "live":
         bits.append("LIVE relay (awaiting provenance)")
     else:
         bits.append("SIM physics simulator")
-    if station.get("online"):
-        bits.append("online now")
-    else:
-        bits.append("currently offline")
-    if cached and age_ms >= 0 and not expired:
+    if not stale:
+        bits.append("online now" if station.get("online") else "currently offline")
+    if cached and age_ms >= 0 and not expired and not stale:
         if age_ms < 2000:
             bits.append("fresh reading")
         else:
             bits.append(f"cached · {max(1, age_ms // 1000)}s ago")
 
+    latest = f"Last known reading · {hl}" if stale else f"Latest: {hl}"
     summary = (
         f"{title} {located}. {(blurb or 'Sensor reading').rstrip('.')}. "
-        f"Latest: {hl}."
+        f"{latest}."
     )
     if metrics:
         top = ", ".join(f"{m['label']} {m['value']}" for m in metrics[:3])

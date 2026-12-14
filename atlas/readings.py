@@ -42,10 +42,30 @@ class ReadingStore:
         return lock
 
     def age(self, device_id: str) -> float | None:
-        entry = self.entries.get(device_id)
-        if not entry:
-            return None
-        return time.monotonic() - float(entry["fetched_at"])
+        """Age of the last reading, never the age of a failed attempt."""
+        fetched = self.entries.get(device_id, {}).get("fetched_at")
+        return None if fetched is None else time.monotonic() - fetched
+
+    def attempt_age(self, device_id: str) -> float | None:
+        """Local cooldown starts at the attempt, even for an old relay cache."""
+        attempted = self.entries.get(device_id, {}).get("attempted_at")
+        return self.age(device_id) if attempted is None else time.monotonic() - attempted
+
+    def age_ms(self, device_id: str) -> int:
+        age = self.age(device_id)
+        return -1 if age is None else int(age * 1000)
+
+    def _record_miss(self, device_id: str) -> None:
+        prev = self.entries.get(device_id, {})
+        station = self.get_station(device_id)
+        if station is not None:
+            station["stale"] = True
+        self.entries[device_id] = {
+            "station": station,
+            "fetched_at": prev.get("fetched_at"),
+            "attempted_at": time.monotonic(),
+        }
+        self.rev += 1
 
     def get_station(self, device_id: str) -> dict[str, Any] | None:
         entry = self.entries.get(device_id)
@@ -81,13 +101,7 @@ class ReadingStore:
             and not self._usable(merged)
             and not authoritative_empty_cluster
         ):
-            kept = dict(prev)
-            kept["stale"] = True
-            self.entries[device_id] = {
-                "station": kept,
-                "fetched_at": time.monotonic(),
-            }
-            self.rev += 1
+            self._record_miss(device_id)
             return
         # Count-only / failed densify must not wipe a good viewport cluster.
         if (
@@ -109,10 +123,15 @@ class ReadingStore:
             for key in ("hotspot_count", "hotspot_matched", "inventory_total", "inventory_complete"):
                 if key in prev:
                     merged[key] = prev[key]
-        self.entries[device_id] = {
-            "station": merged,
-            "fetched_at": time.monotonic(),
-        }
+        now = time.monotonic()
+        entry = {"station": merged, "fetched_at": now}
+        if "cache_age_s" in merged:
+            entry["attempted_at"] = now
+            if merged["cache_age_s"] is not None:
+                entry["fetched_at"] = now - merged["cache_age_s"]
+            elif merged.get("stale"):
+                entry["fetched_at"] = self.entries.get(device_id, {}).get("fetched_at")
+        self.entries[device_id] = entry
         self.rev += 1
 
     async def ensure(
@@ -143,30 +162,25 @@ class ReadingStore:
             floor = float(STATION_CATALOG[device_id].get("min_ttl_s") or 0.0)
             ceiling = STATION_CATALOG[device_id].get("max_ttl_s")
             reuse_ttl = min(ttl, float(ceiling)) if ceiling is not None else ttl
-            age = self.age(device_id)
+            age = self.attempt_age(device_id)
             if age is not None and ((not force and age < reuse_ttl) or age < floor):
                 return self.get_station(device_id)
 
             async with self.lock_for(device_id):
-                age = self.age(device_id)
+                age = self.attempt_age(device_id)
                 if age is not None and ((not force and age < reuse_ttl) or age < floor):
                     return self.get_station(device_id)
                 try:
                     station = await fetch(device_id)
                 except Exception:
                     log.debug("read %s failed", device_id, exc_info=True)
-                    prev = self.get_station(device_id)
-                    kept = None
-                    if isinstance(prev, dict):
-                        kept = dict(prev)
-                        kept["stale"] = True
                     # The failure is cached for the TTL too — the last good pin
                     # (marked stale) or no pin at all, never a fabricated empty one.
                     # Not caching it meant every viewport re-asked an upstream that
                     # had just failed, straight into the one GAIA pacer queue that
                     # interactive reads share.
-                    self.entries[device_id] = {"station": kept, "fetched_at": time.monotonic()}
-                    return kept
+                    self._record_miss(device_id)
+                    return self.get_station(device_id)
                 self.put(device_id, station)
                 cached = self.get_station(device_id)
                 return dict(cached) if isinstance(cached, dict) else dict(station)
@@ -193,7 +207,11 @@ class ReadingStore:
             if isinstance(item, dict):
                 out.append(item)
         max_detached = max(0, int(getattr(self.settings, "max_detached_reads", 8)))
-        for task in pending:
+        # Preserve request order so reads already using the upstream slots
+        # take precedence over tasks still queued for the semaphore.
+        for task in tasks:
+            if task not in pending:
+                continue
             # Detach, do not cancel: the work is already paid for upstream and
             # the cache entry it writes is what makes the next request fast.
             #
@@ -213,6 +231,11 @@ class ReadingStore:
                 # Serve the previous value rather than dropping the pin off the
                 # map while its refresh is still in flight.
                 stale["stale"] = True
+                # Fleet snapshots read the cache directly after this deadline.
+                # Leave the attempt clock alone until the fetch really ends.
+                if not force:
+                    self.entries[tasks[task]]["station"] = dict(stale)
+                    self.rev += 1
                 out.append(stale)
         if pending:
             log.info(

@@ -51,7 +51,7 @@ _REGIONAL_LAYERS = {
     "fire_hotspots": ("dea-hotspots-01", (110.0, -45.0, 155.0, -9.0), 1620.0, 180),
     "wildfire_incidents": ("nifc-wfigs-01", (-180.0, 17.0, -64.0, 72.0), 2500.0, 300),
 }
-_FIRST_FLEET_EVENT_BUDGET_S = 45.0
+_FLEET_EVENT_BUDGET_S = 45.0
 
 
 class Aggregator:
@@ -73,6 +73,7 @@ class Aggregator:
         self._last_ok_at: float | None = None
         self._quake_trail: list[dict[str, Any]] = []
         self._fleet_by_id: dict[str, dict[str, Any]] = {}
+        self._fleet_complete = False
         self._sem = asyncio.Semaphore(self.settings.gaia_concurrency)
         #: Dense-pin exact reads (argo floats, GNSS stations) — cached and de-duplicated.
         #:
@@ -258,24 +259,29 @@ class Aggregator:
             self._fire_global_matched = int(matched)
             self._fire_global_matched_at = float(at)
 
+    def _can_read(self, pin_id: str) -> bool:
+        # A counted GAIA status lists all devices, including offline ones.
+        # A legacy, uncounted status only establishes positive registrations.
+        return not self._fleet_complete or fleet_mod.gaia_device_id(pin_id) in self._fleet_by_id
+
     def _catalog_ids(self) -> list[str]:
+        # A cold or failed first poll is no reason for Analyst to probe
+        # every optional device while waiting for the first inventory.
         stations = self._snapshot.get("stations") or []
-        ids = [
+        return [
             str(s["id"])
             for s in stations
             if isinstance(s, dict)
             and s.get("id")
             and str(s["id"]) in STATION_CATALOG
         ]
-        if ids:
-            return ids
-        return list(STATION_CATALOG.keys())
 
     def _kick_warm(self, device_ids: list[str]) -> None:
         """Background TTL-respecting prefetch (neighbors / rest of catalog)."""
         wanted = [
             d for d in device_ids
             if d in STATION_CATALOG
+            and self._can_read(d)
             and d != "firms-fire-01"
             and str((STATION_CATALOG.get(d) or {}).get("layer") or "")
             not in {"radnet", "dart", "water_quality"}
@@ -286,7 +292,7 @@ class Aggregator:
         stale = [
             d
             for d in wanted
-            if (age := self._cache_age(d)) is None or age >= ttl
+            if (age := self._store.attempt_age(d)) is None or age >= ttl
         ]
         if not stale:
             return
@@ -375,7 +381,7 @@ class Aggregator:
         for layer in layers:
             ranked = []
             for device_id, meta in STATION_CATALOG.items():
-                if str(meta.get("layer") or "") != layer:
+                if str(meta.get("layer") or "") != layer or not self._can_read(device_id):
                     continue
                 try:
                     slat, slon = float(meta["lat"]), float(meta["lon"])
@@ -433,7 +439,7 @@ class Aggregator:
             if not isinstance(station, dict):
                 continue
             pin = by_id.get(device_id)
-            age_ms = int((time.monotonic() - entry["fetched_at"]) * 1000)
+            age_ms = self._store.age_ms(device_id)
             patch = {
                 "values": station.get("values") or {},
                 "headline": station.get("headline"),
@@ -441,6 +447,7 @@ class Aggregator:
                 "lat": station.get("lat"),
                 "lon": station.get("lon"),
                 "reading_age_ms": age_ms,
+                "stale": bool(station.get("stale")),
                 "source_read_at": station.get("source_read_at"),
                 "source_published_at": station.get("source_published_at"),
                 "source_expires_at": station.get("source_expires_at"),
@@ -670,7 +677,14 @@ class Aggregator:
         extra_input: dict[str, Any] | None = None,
     ) -> dict[str, Any] | None:
         """Delegates to GaiaClient; kept patchable for tests."""
-        return await self._gaia.invoke(capability_id, device_id, extra_input=extra_input)
+        # Also covers direct coordinate and dense-pin requests and any queued
+        # reads whose device disappeared while they waited for a slot.
+        if device_id and not self._can_read(device_id):
+            return None
+        result = await self._gaia.invoke(capability_id, device_id, extra_input=extra_input)
+        if device_id and not self._can_read(device_id):
+            return None
+        return result
 
     async def _dense_pin_read(
         self,
@@ -763,14 +777,47 @@ class Aggregator:
             history=self.settings.quake_history,
         )
 
+    def _update_inventory(self, fleet: dict[str, Any] | None) -> None:
+        devices = fleet_mod.parse_fleet_devices(fleet)
+        counted = isinstance(fleet, dict) and "count" in fleet
+        if not devices or (self._fleet_complete and not counted):
+            # A missed or partial poll is not evidence that devices disappeared.
+            raise RuntimeError("GAIA fleet unavailable; keeping last confirmed inventory")
+        previous = self._fleet_by_id
+        was_complete = self._fleet_complete
+        self._fleet_by_id = devices
+        self._fleet_complete = counted
+        if not counted or (was_complete and previous.keys() == devices.keys()):
+            return
+
+        # Withdraw retired devices from the public map and product caches.
+        # Clear any late miss on re-registration so its cooldown cannot delay
+        # the first real reading. Registered devices retain their prior values.
+        for pin_id in list(self._store.entries):
+            newly_registered = was_complete and fleet_mod.gaia_device_id(pin_id) not in previous
+            if not self._can_read(pin_id) or newly_registered:
+                del self._store.entries[pin_id]
+                self._store.rev += 1
+        for point_id, (point, _) in list(self._point_registry.items()):
+            if (parent := point.get("parent_id")) and not self._can_read(parent):
+                del self._point_registry[point_id]
+        dense_devices = {"argo-01", "gnss-ga-01", "gnss-euref-01"}
+        if not was_complete or dense_devices.intersection(previous.keys() ^ devices.keys()):
+            self._dense_reads.clear()
+        for key in list(self._regional_cache):
+            if not self._can_read(key[0]):
+                del self._regional_cache[key]
+        if not self._can_read("usgs-wq-01"):
+            self._wq_view_cache.clear()
+        if not self._can_read("firms-fire-01"):
+            self._fire_global_matched = 0
+            self._fire_global_matched_at = self._fire_viewport_pin_until = 0.0
+            self._fire_last_bbox = None
+
     async def _build_fleet_snapshot(self) -> dict[str, Any]:
         fleet = await self._invoke("gaia.fleet.status@v1")
-        devices_by_id = fleet_mod.parse_fleet_devices(fleet if isinstance(fleet, dict) else None)
-        if not devices_by_id and self._fleet_by_id:
-            # A missed poll is not evidence that every device lost provenance.
-            # Keep the last confirmed registry and let the existing snapshot age.
-            raise RuntimeError("GAIA fleet unavailable; keeping last confirmed inventory")
-        self._fleet_by_id = devices_by_id
+        self._update_inventory(fleet)
+        devices_by_id = self._fleet_by_id
         wanted_ids = fleet_mod.wanted_station_ids(devices_by_id)
         stations = [self._pin_from_catalog(did, fleet_mod.fleet_device_for(did, devices_by_id))
                     for did in wanted_ids]
@@ -779,6 +826,7 @@ class Aggregator:
             did for did in wanted_ids
             if (STATION_CATALOG.get(did) or {}).get("layer")
             in (fleet_mod.CATALOG_EVENT_LAYERS | {"traffic", "iot"})
+            and self._can_read(did)
         ]
         if time.monotonic() < float(self._fire_viewport_pin_until or 0.0):
             event_ids = [d for d in event_ids if d != "firms-fire-01"]
@@ -790,10 +838,17 @@ class Aggregator:
                     # real snapshot without waiting for every unrelated upstream.
                     new_clusters = COMPLETE_CLUSTER_IDS | {"swpc-drap-01", "bfs-odl-01", "entur-rail-vyg-01"}
                     event_ids.sort(key=lambda device_id: device_id not in new_clusters)
-                await self._ensure_readings(
-                    event_ids, force=False,
-                    deadline_s=_FIRST_FLEET_EVENT_BUDGET_S if first_poll else None,
-                )
+                # GAIA retries can outlive several polling intervals. Publish
+                # the healthy feeds on time and let the existing owner finish.
+                # A waiter behind it would consume another detached-read slot.
+                budget = _FLEET_EVENT_BUDGET_S
+                if not first_poll:
+                    interval = self.settings.fleet_poll_interval_s or self.settings.poll_interval_s
+                    if interval > 0:
+                        budget = min(budget, interval)
+                ready = [did for did in event_ids if not self._store.lock_for(did).locked()]
+                if ready:
+                    await self._ensure_readings(ready, force=False, deadline_s=budget)
                 for eid in event_ids:
                     q = self._store.get_station(eid)
                     if not isinstance(q, dict):
@@ -820,7 +875,7 @@ class Aggregator:
                             }
                             if (STATION_CATALOG.get(eid) or {}).get("layer") == "quake":
                                 self._remember_quake(q)
-                            if (STATION_CATALOG.get(eid) or {}).get("layer") == "fire":
+                            if (STATION_CATALOG.get(eid) or {}).get("layer") == "fire" and not q.get("stale"):
                                 try:
                                     matched = int(q.get("hotspot_matched") or 0)
                                 except (TypeError, ValueError):
@@ -890,7 +945,7 @@ class Aggregator:
         deadline_s: float | None = None,
     ) -> list[dict[str, Any]]:
         return await self._store.ensure(
-            device_ids,
+            [did for did in device_ids if self._can_read(did)],
             fetch=self._fetch_station_reading,
             force=force,
             ttl=ttl,
@@ -1077,7 +1132,7 @@ class Aggregator:
         ids = [
             i
             for i in station_ids_in_bbox(stations_snap, west, south, east, north)
-            if i in STATION_CATALOG and i != drap_id
+            if i in STATION_CATALOG and i != drap_id and self._can_read(i)
         ]
         if include_drap and drap_id in self._fleet_by_id:
             # The model covers the whole world; its catalog anchor is just a
@@ -1087,7 +1142,7 @@ class Aggregator:
         cache_hits = sum(
             1
             for did in ids
-            if not force and (age := self._cache_age(did)) is not None and age < ttl
+            if not force and (age := self._store.attempt_age(did)) is not None and age < ttl
         )
 
         # Wildfire: densify ONLY the visible camera bbox. Global FIRMS total is
@@ -1096,7 +1151,7 @@ class Aggregator:
         fire_id = "firms-fire-01"
         fire_refreshed = False
         fire_query_meta: dict[str, Any] | None = None
-        if fire_id in STATION_CATALOG:
+        if fire_id in STATION_CATALOG and self._can_read(fire_id):
             fire_pad = 2.0
             fw, fs, fe, fn = (
                 expand_bbox(west, south, east, north, fire_pad)
@@ -1177,7 +1232,7 @@ class Aggregator:
                     except (TypeError, ValueError):
                         matched = 0
                     fire_age = self._cache_age(fire_id)
-                    if fire_age is not None and fire_age < 5.0:
+                    if fire_age is not None and fire_age < 5.0 and not (cached_fire or {}).get("stale"):
                         # Only a genuinely fresh densify pins the fleet loop out
                         # and marks the bbox cached — a failed fetch re-serving
                         # the stale entry must not suppress recovery for 120s.
@@ -1190,7 +1245,7 @@ class Aggregator:
                 finally:
                     _FIRE_QUERY.reset(token)
 
-        p4_ids = [device_id for device_id in ("usgs-wq-01",) if device_id in STATION_CATALOG]
+        p4_ids = [did for did in ("usgs-wq-01",) if did in STATION_CATALOG and self._can_read(did)]
         p4_station: dict[str, Any] | None = None
         if p4_ids:
             p4_station, p4_cached = await self._water_quality_viewport(
@@ -1214,7 +1269,7 @@ class Aggregator:
         )
         pending_ids = [
             i for i in other_ids
-            if (age := self._cache_age(i)) is None or age >= ttl
+            if (age := self._store.attempt_age(i)) is None or age >= ttl
         ]
         if fire_refreshed:
             cached_fire = self._store.get_station(fire_id)
@@ -1234,7 +1289,7 @@ class Aggregator:
                 for i in station_ids_in_bbox(
                     stations_snap, west, south, east, north, pad_deg=pad
                 )
-                if i not in ids and i in STATION_CATALOG and i != drap_id
+                if i not in ids and i in STATION_CATALOG and i != drap_id and self._can_read(i)
             ]
         # Prefetch the padded ring only — full-catalog warm on every pan stampeded
         # GAIA (429) and starved FIRMS densify. Fleet poll still warms the rest.
@@ -1548,6 +1603,8 @@ class Aggregator:
             if not isinstance(station, dict):
                 continue
             if isinstance(station.get("hotspots"), list):
+                if "cache_age_s" in station or station.get("stale"):
+                    station = {**station, "reading_age_ms": self._store.age_ms(station["id"])}
                 out.append(station)
         return out
 
@@ -1700,8 +1757,9 @@ class Aggregator:
                     station_id = device_id.rsplit(":", 1)[-1]
                     relay_id = "gnss-euref-01" if network_key == "euref" else "gnss-ga-01"
                     network_label = "EUREF" if network_key == "euref" else "Geoscience Australia"
+                    cache_key = f"gnss:{network_key}:{station_id}"
                     invoked = await self._dense_pin_read(
-                        f"gnss:{network_key}:{station_id}",
+                        cache_key,
                         "gaia.gnss.integrity.read@v1",
                         relay_id,
                         extra_input={"station_id": station_id},
@@ -1741,7 +1799,16 @@ class Aggregator:
                                 "gateway_url": "https://iot.modelmarket.dev/ai-market/v2/invoke",
                             },
                         }
-                        return build_detail(exact, cached=False, age_ms=0)
+                        exact.update(fleet_mod.relay_cache_fields(relay_id, reading))
+                        if "cache_age_s" in exact:
+                            age = exact["cache_age_s"]
+                            if age is not None:
+                                now = time.monotonic()
+                                cached_at = self._dense_reads.get(cache_key, (now, None))[0]
+                                exact["reading_age_ms"] = int((age + (now - cached_at)) * 1000)
+                            if exact["stale"]:
+                                exact["invoke_status"] = "cached"
+                        return build_detail(exact, cached=False, age_ms=exact.get("reading_age_ms", 0))
                     stale = {
                         **pin,
                         "label": f"{network_label} {station_id}",
@@ -1754,7 +1821,9 @@ class Aggregator:
                             "gateway_url": "https://iot.modelmarket.dev/ai-market/v2/invoke",
                         },
                     }
-                    detail = build_detail(stale, cached=True, age_ms=0)
+                    if "cache_age_s" in pin:
+                        stale["stale"] = True
+                    detail = build_detail(stale, cached=True, age_ms=pin.get("reading_age_ms", 0))
                     detail["status_line"] = f"{detail['status_line']} · integrity refresh unavailable"
                     return detail
                 if device_id.startswith("usgs-wq-site-"):
@@ -1762,7 +1831,7 @@ class Aggregator:
                         **pin,
                         **self._wq_history.detail(str(pin.get("station_id") or "")),
                     }
-                return build_detail(pin, cached=True, age_ms=0)
+                return build_detail(pin, cached=True, age_ms=pin.get("reading_age_ms", 0))
             recovered = self._recover_dense_pin(device_id)
             if recovered is not None:
                 return recovered
@@ -1798,7 +1867,7 @@ class Aggregator:
                 return build_detail(point, cached=True, age_ms=0)
         if device_id not in STATION_CATALOG:
             raise KeyError(device_id)
-        age = self._cache_age(device_id)
+        age = self._store.attempt_age(device_id)
         force = fresh or age is None or age > self.settings.detail_fresh_s
         # An explicit ?fresh=1 is the operator's own call and may wait; an
         # ordinary click gets a budget so the panel always answers.
@@ -1809,32 +1878,41 @@ class Aggregator:
             ttl=0.0 if force else self.settings.detail_fresh_s,
             deadline_s=budget,
         )
+        # A poll can withdraw the device while a detail request is in flight.
+        if not self._can_read(device_id):
+            detail = build_detail(self._pin_from_catalog(device_id), cached=False, age_ms=-1)
+            detail.update(refreshing=False, status_line="not registered on this GAIA gateway")
+            return detail
         if not stations:
             cached_station = self._store.get_station(device_id)
             if isinstance(cached_station, dict) and cached_station:
                 # The read outran the budget: show the last good reading and let
                 # the fetch land in the cache for the next click.
-                age_ms = int((self._cache_age(device_id) or 0) * 1000)
+                age_ms = self._store.age_ms(device_id)
                 detail = build_detail(cached_station, cached=True, age_ms=age_ms)
                 detail["refreshing"] = True
                 detail["status_line"] = f"{detail.get('status_line') or ''} · refreshing".strip(" ·")
                 return detail
             pin = self._pin_from_catalog(device_id)
             detail = build_detail(pin, cached=False, age_ms=-1)
+            attempted = self._store.attempt_age(device_id) is not None
+            if attempted and not self._store.lock_for(device_id).locked():
+                detail.update(refreshing=False, status_line="GAIA read failed · no cached reading")
+                return detail
             detail["refreshing"] = True
             detail["status_line"] = (
                 f"{detail.get('status_line') or ''} · first reading still warming"
             ).strip(" ·")
             return detail
         station = stations[0]
-        age_after = self._cache_age(device_id)
-        age_ms = int((age_after or 0) * 1000)
+        age_ms = self._store.age_ms(device_id)
         detail = build_detail(station, cached=not force, age_ms=age_ms)
-        if station.get("stale"):
-            # ReadingStore served the previous value while the live read runs on;
-            # say so instead of passing an old number off as this click's answer.
-            detail["refreshing"] = True
-            detail["status_line"] = f"{detail.get('status_line') or ''} · refreshing".strip(" ·")
+        if station.get("stale") and "cache_age_s" not in station:
+            # A completed miss also retains the last value. Only a detached
+            # read still holding the device lock is actually refreshing it.
+            detail["refreshing"] = self._store.lock_for(device_id).locked()
+            if detail["refreshing"]:
+                detail["status_line"] = f"{detail.get('status_line') or ''} · refreshing".strip(" ·")
         await self._publish()
         return detail
 
