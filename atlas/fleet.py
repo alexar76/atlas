@@ -35,6 +35,11 @@ PAUSE_MESSAGES = {
     "stale_bulletin": "Flood bulletin outside the freshness window",
     "no_fresh_ingest": "Waiting for fresh operator telemetry",
     "catalog_warming": "Waiting for the first drought catalog",
+    "air_refresh": "Refreshing ČHMÚ air quality observations",
+    "no_pm25": "No valid PM2.5 observation for this station",
+    "stale_pm25": "ČHMÚ PM2.5 observation is over six hours old",
+    "cpm_refresh": "Checking Safecast coverage",
+    "no_cpm": "No recent Safecast CPM measurements in this area",
 }
 
 
@@ -52,6 +57,10 @@ def read_pause(device_id: str, device: dict[str, Any] | None) -> dict[str, Any] 
     if device_id.startswith("feeder-") and reason == "no_fresh_ingest":
         return {"reason": reason, "until": until}
     if device_id == "usdm-01" and reason == "catalog_warming":
+        return {"reason": reason, "until": until}
+    if device_id.startswith("cz-aq-") and reason in ("air_refresh", "no_pm25", "stale_pm25"):
+        return {"reason": reason, "until": until}
+    if device_id.startswith("safecast-") and reason in ("cpm_refresh", "no_cpm"):
         return {"reason": reason, "until": until}
     return None
 

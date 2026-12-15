@@ -24,6 +24,7 @@ async def gateway(settings, monkeypatch):
         "fintraffic-road-01", "trafikverket-road-01", "s2-tempelhof",
         "imerg-01", "soil-berlin", "lst-berlin", "gfm-flood-01",
         "frost-blindern-01", "om-wx-01", "usgs-wq-01", "firms-fire-01",
+        "cz-aq-prague-libus-01", "safecast-paris",
         "vic-meuse-01", "feeder-adsb-01", "usdm-01",
     )}
     for module in (aggregator, fleet):
@@ -64,6 +65,11 @@ async def gateway(settings, monkeypatch):
     ("vic-meuse-01", "stale_bulletin"), ("feeder-adsb-01", "no_fresh_ingest"),
     ("vic-meuse-01", "bulletin_refresh"),
     ("usdm-01", "catalog_warming"),
+    ("cz-aq-prague-libus-01", "no_pm25"),
+    ("cz-aq-prague-libus-01", "stale_pm25"),
+    ("cz-aq-prague-libus-01", "air_refresh"),
+    ("safecast-paris", "no_cpm"),
+    ("safecast-paris", "cpm_refresh"),
 ])
 async def test_registered_source_pause_withdraws_cached_pin_and_resumes(gateway, device, reason):
     agg, status, calls, _ = gateway
@@ -308,3 +314,9 @@ async def test_empty_first_poll_does_not_probe_whole_catalog(gateway):
         await agg.refresh_fleet()
     assert await agg.ensure_all_readings(force=True) == []
     assert not calls and agg._warm_task is None
+
+
+def test_observation_pauses_are_source_specific():
+    for device, reason in (("safecast-paris", "no_pm25"), ("cz-aq-prague-libus-01", "no_cpm")):
+        hint = {"reason": reason, "until": time.time() + 60}
+        assert fleet.read_pause(device, {"read_pause": hint}) is None
