@@ -235,6 +235,31 @@ async def test_health_ok(aggregator: Aggregator):
     assert h["stations"] >= 1
 
 
+@pytest.mark.asyncio
+async def test_health_does_not_rebuild_map_after_reading_or_freshness_changes(
+    aggregator: Aggregator, monkeypatch
+):
+    fleet = aggregator.snapshot()
+    original_summary = fleet["summary"]
+    aggregator._store.rev += 1
+
+    def unexpected_snapshot():
+        pytest.fail("health rebuilt the map")
+
+    monkeypatch.setattr(aggregator, "snapshot", unexpected_snapshot)
+    health = aggregator.health()
+    assert health["stations"] == original_summary["stations"]
+    assert health["cached_readings"] == original_summary["cached_readings"]
+    assert not health["stale"]
+
+    generated = aggregator._snapshot["_monotonic"]
+    monkeypatch.setattr(
+        "atlas.aggregator.time.monotonic",
+        lambda: generated + aggregator.settings.stale_after_s + 2,
+    )
+    assert aggregator.health()["stale"]
+
+
 def test_product_stations_fans_effis_cluster(aggregator: Aggregator):
     aggregator._store.put(
         "effis-01",

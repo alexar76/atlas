@@ -28,7 +28,15 @@ log = logging.getLogger("atlas.fleet")
 
 InvokeFn = Callable[..., Awaitable[Optional[dict[str, Any]]]]
 
+def fixed_station(device_id: str) -> bool:
+    """Only stations backed by a GAIA fixed feed or the shared snow grid."""
+    return device_id == "sta-01" or device_id.startswith(("aurn-", "snow-", "ea-tide-")) or (
+        device_id.startswith("hubeau-") and device_id != "hubeau-groundwater-01"
+    )
+
+
 PAUSE_MESSAGES = {
+    "source_unavailable": "Source unavailable · waiting for the next refresh",
     "no_warning": "No warning in the current bulletin · not an all-clear",
     "bulletin_refresh": "Waiting for the latest flood bulletin",
     "no_coverage": "Territory missing from the current bulletin",
@@ -52,6 +60,8 @@ def read_pause(device_id: str, device: dict[str, Any] | None) -> dict[str, Any] 
     now = time.time()
     if type(until) not in (int, float) or not now < until <= now + 120:
         return None
+    if fixed_station(device_id) and reason == "source_unavailable":
+        return {"reason": reason, "until": until}
     if device_id.startswith("vic-") and reason in ("no_warning", "no_coverage", "stale_bulletin", "bulletin_refresh"):
         return {"reason": reason, "until": until}
     if device_id.startswith("feeder-") and reason == "no_fresh_ingest":

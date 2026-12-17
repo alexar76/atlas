@@ -1314,12 +1314,12 @@
       }
     }
 
-    async function openDetail(deviceId) {
+    async function openDetail(deviceId, retry = 0) {
       detailRequest?.abort();
       const request = new AbortController();
       detailRequest = request;
       const panel = el("detail");
-      if (panel && mode === "full") {
+      if (!retry && panel && mode === "full") {
         panel.hidden = false;
         panel.classList.add("loading");
         el("detail-title").textContent = deviceId;
@@ -1364,8 +1364,8 @@
             ...prev,
             ...detail,
             id: deviceId,
-            has_reading: true,
-            headline: detail.headline || prev.headline,
+            has_reading: detail.has_reading !== false,
+            headline: detail.headline || (detail.has_reading === false ? "" : prev.headline),
             values: detail.values || {},
           };
           // A detail without finite coords must not drop the whole update —
@@ -1376,6 +1376,16 @@
           }
           mergePoints([merged]);
           paintFromCache();
+        }
+        // The first response may precede the paced GAIA read. Reuse the
+        // regular card endpoint and stop on close or a different selection.
+        if (detail.refreshing && retry < 4 && mode === "full"
+            && /^(aurn-|sta-01$|snow-|ea-tide-|hubeau-(?!groundwater-))/.test(deviceId)) {
+          setTimeout(() => {
+            if (!request.signal.aborted && detailRequest === request) {
+              openDetail(deviceId, retry + 1);
+            }
+          }, 1200 * (retry + 1));
         }
         if (mode === "full") renderDetail(detail);
         else if (Number.isFinite(detail.lat) && Number.isFinite(detail.lon)) {

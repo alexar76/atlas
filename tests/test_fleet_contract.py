@@ -25,6 +25,7 @@ async def gateway(settings, monkeypatch):
         "imerg-01", "soil-berlin", "lst-berlin", "gfm-flood-01",
         "frost-blindern-01", "om-wx-01", "usgs-wq-01", "firms-fire-01",
         "cz-aq-prague-libus-01", "safecast-paris",
+        "aurn-01", "sta-01", "snow-teton", "ea-tide-e70039", "hubeau-paris-01",
         "vic-meuse-01", "feeder-adsb-01", "usdm-01",
     )}
     for module in (aggregator, fleet):
@@ -46,6 +47,8 @@ async def gateway(settings, monkeypatch):
             if data["device_id"] in failing:
                 return httpx.Response(200, json={"ok": False, "error": "DeviceOffline"})
             output = {"reading": {"values": {"temperature_c": 7.5}}}
+            if data["device_id"].startswith("ea-tide-"):
+                output["reading"]["values"] = {"water_level_maod": 0.4, "observation_unix": time.time() - 60}
             if payload["capability_id"] == "gaia.road.read@v1":
                 output["reading"]["hotspots"] = [{
                     "station_id": data["device_id"], "latitude": 61, "longitude": 24, "temperature_c": 7.5,
@@ -70,6 +73,8 @@ async def gateway(settings, monkeypatch):
     ("cz-aq-prague-libus-01", "air_refresh"),
     ("safecast-paris", "no_cpm"),
     ("safecast-paris", "cpm_refresh"),
+    ("aurn-01", "source_unavailable"), ("sta-01", "source_unavailable"),
+    ("ea-tide-e70039", "source_unavailable"), ("hubeau-paris-01", "source_unavailable"),
 ])
 async def test_registered_source_pause_withdraws_cached_pin_and_resumes(gateway, device, reason):
     agg, status, calls, _ = gateway
@@ -319,4 +324,38 @@ async def test_empty_first_poll_does_not_probe_whole_catalog(gateway):
 def test_observation_pauses_are_source_specific():
     for device, reason in (("safecast-paris", "no_pm25"), ("cz-aq-prague-libus-01", "no_cpm")):
         hint = {"reason": reason, "until": time.time() + 60}
+        assert fleet.read_pause(device, {"read_pause": hint}) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("device", ["snow-teton", "ea-tide-e70039", "hubeau-paris-01"])
+async def test_fixed_card_returns_while_one_read_is_queued(gateway, device, monkeypatch):
+    agg, status, _, _ = gateway
+    agg.settings.warm_all_on_fleet = False
+    status.update(inventory(device))
+    await agg.refresh_fleet()
+    gate = asyncio.Event()
+    queued = []
+
+    async def delayed(key):
+        queued.append(key)
+        await gate.wait()
+        return {"id": device, "has_reading": True, "values": {"latitude": 48., "observation_unix": time.time() - 60}}
+
+    monkeypatch.setattr(agg, "_fetch_station_reading", delayed)
+    try:
+        first = await asyncio.wait_for(agg.station_detail(device), timeout=1.5)
+        assert not first["has_reading"] and first["refreshing"]
+        assert (await agg.station_detail(device))["refreshing"]
+        assert len(agg._store._detached) == 1
+    finally:
+        gate.set()
+        await asyncio.gather(*agg._store._detached)
+    assert (await agg.station_detail(device))["has_reading"]
+    assert queued == [device]
+
+
+def test_source_hint_cannot_pause_groundwater_or_other_devices():
+    for device in ("hubeau-groundwater-01", "om-wx-01", "sta-02"):
+        hint = {"reason": "source_unavailable", "until": time.time() + 60}
         assert fleet.read_pause(device, {"read_pause": hint}) is None

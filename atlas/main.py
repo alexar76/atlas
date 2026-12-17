@@ -92,26 +92,44 @@ class RateLimiter:
             return True
 
 
-@asynccontextmanager
-async def lifespan(_app: FastAPI):
-    # Before anything serves: a metered production node whose ledger does not survive
-    # a redeploy is a node that charges nobody, and it says so in a log line instead of
-    # failing. See payment_gate.durability_issue.
-    from . import credits as credits_mod
-    from . import payment_gate as payment_gate_mod
+class VolumeOwner:
+    """Hold the Docker data directory until all background writers stop."""
 
-    payment_gate_mod.assert_durable_ledger()
-    # Prepaid balances are somebody else's money, so the same durability rule applies with
-    # a harsher consequence: a ledger inside an image layer loses the balances themselves,
-    # not just an allowance. Then hand back reservations belonging to requests that died
-    # with the previous process — that money is frozen until somebody releases it.
-    credits_mod.assert_durable_ledger()
+    def __init__(self, directory: Path | None):
+        self.fd = None if directory is None else os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+        self.active = asyncio.Event()
+        self.marker = secrets.token_hex(12)
+
+    def acquire(self) -> bool:
+        if self.fd is None:
+            return True
+        import fcntl
+
+        try:
+            fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        return True
+
+    def close(self) -> None:
+        if self.fd is not None:
+            os.close(self.fd)
+            self.fd = None
+
+
+async def _start_writers(owner: VolumeOwner) -> None:
+    from . import credits as credits_mod
+
+    promoted = aggregator.standby
+    if promoted:
+        # The previous owner may have changed these files since import.
+        watchbox_mod.STORE._load()
+        await asyncio.to_thread(aggregator._wq_history.refresh_after_handoff)
     if credits_mod.enabled():
         try:
             credits_mod.expire_stale_holds()
         except Exception:  # noqa: BLE001
             log.exception("credits: releasing holds left by the previous process failed")
-    await aggregator.start()
     # Watchbox delivery: evaluates each subscribed box on an interval, appends the result
     # to the append-only monitor log, then POSTs it. Until this existed, `webhook_url` was
     # stored and never used and every watchbox was poll-only.
@@ -130,7 +148,6 @@ async def lifespan(_app: FastAPI):
         evaluate=_evaluate_for_delivery,
         signer=get_signer(),
     )
-    await delivery_mod.LOOP.start()
     # Instrument status archive. atlas.observability.attest@v1 can only attest what was
     # recorded, so the writer has to run whether or not anyone is asking — and it asks
     # the aggregator for exactly the rows a paid product would be served.
@@ -139,13 +156,59 @@ async def lifespan(_app: FastAPI):
     sampler_mod.LOOP = sampler_mod.StatusSampler(
         fetch=aggregator.ensure_layer_readings,
     )
-    await sampler_mod.LOOP.start()
-    yield
-    if sampler_mod.LOOP is not None:
-        await sampler_mod.LOOP.stop()
-    if delivery_mod.LOOP is not None:
+    await delivery_mod.LOOP.start()
+    try:
+        await sampler_mod.LOOP.start()
+    except BaseException:
         await delivery_mod.LOOP.stop()
-    await aggregator.stop()
+        raise
+    aggregator.set_standby(False)
+    owner.active.set()
+    if promoted and aggregator.settings.warm_all_on_fleet:
+        aggregator._kick_warm(list(aggregator._fleet_by_id))
+
+
+async def _activate(owner: VolumeOwner) -> None:
+    while not owner.acquire():
+        await asyncio.sleep(0.05)
+    await _start_writers(owner)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    from . import credits, delivery, payment_gate, status_sampler
+
+    payment_gate.assert_durable_ledger()
+    credits.assert_durable_ledger()
+    directory = Path("/data") if Path(settings.signing_key_path).parent == Path("/data") else None
+    owner = VolumeOwner(directory)
+    _app.state.volume_owner = owner
+    activation = None
+    try:
+        standby = not owner.acquire()
+        aggregator.set_standby(standby)
+        await aggregator.start()
+        if standby:
+            activation = asyncio.create_task(_activate(owner), name="atlas-activate")
+            _app.state.activation = activation
+        else:
+            await _start_writers(owner)
+        yield
+    finally:
+        if activation is not None:
+            activation.cancel()
+            await asyncio.gather(activation, return_exceptions=True)
+        try:
+            if owner.active.is_set():
+                if status_sampler.LOOP is not None:
+                    await status_sampler.LOOP.stop()
+                if delivery.LOOP is not None:
+                    await delivery.LOOP.stop()
+            await aggregator.stop()
+        finally:
+            owner.close()
+            _app.state.volume_owner = None
+            _app.state.activation = None
 
 
 settings = get_settings()
@@ -403,7 +466,25 @@ async def rate_limit_middleware(request: Request, call_next):
                     {"ok": False, "error": "rate_limited", "scope": "ai_hourly_budget"},
                     status_code=429,
                 )
+    owner = getattr(request.app.state, "volume_owner", None)
+    if owner is not None and not owner.active.is_set():
+        # A standby can answer pure reads immediately. Never replay a
+        # request or allow a second writer to touch the ledgers.
+        pure = request.method in {"GET", "HEAD"} and (
+            path in {"/health", "/ready", "/", "/api/v1/snapshot", "/api/v1/layers",
+                     "/api/v1/monitor", "/api/v1/stream"} or path.startswith("/assets/")
+        )
+        if not pure:
+            activation = getattr(request.app.state, "activation", None)
+            if activation is not None and activation.done():
+                return JSONResponse({"ok": False, "error": "activation_failed"}, status_code=503)
+            try:
+                await asyncio.wait_for(owner.active.wait(), timeout=65)
+            except asyncio.TimeoutError:
+                return JSONResponse({"ok": False, "error": "activation_timeout"}, status_code=503)
     response = await call_next(request)
+    if owner is not None and not owner.active.is_set():
+        response.headers["X-Atlas-Standby"] = owner.marker
     response.headers["X-ATLAS-Version"] = __version__
     # Allow Alien Monitor (and same-origin) to iframe /embed.
     response.headers["Content-Security-Policy"] = (
@@ -446,6 +527,18 @@ async def receipt_get(digest: str) -> dict[str, Any]:
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return aggregator.health()
+
+
+@app.get("/ready", include_in_schema=False)
+async def ready(request: Request) -> JSONResponse:
+    health = aggregator.health()
+    task = getattr(request.app.state, "activation", None)
+    owner = getattr(request.app.state, "volume_owner", None)
+    failed = task is not None and task.done() and owner is not None and not owner.active.is_set()
+    usable = (not failed and health["status"] == "ok" and not health["stale"]
+              and health["poll_count"] > 0 and health["stations"] > 0)
+    return JSONResponse(health, status_code=200 if usable else 503,
+                        headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/v1/snapshot")

@@ -36,17 +36,31 @@ class WaterQualityHistoryStore:
         self.history_limit = max(4, min(int(history_limit), 2_000))
         self._lock = threading.RLock()
         self._data: dict[str, Any] = {"version": 1, "stations": {}}
+        self._loaded_file: tuple[int, ...] | None = None
         self._load()
 
     def _load(self) -> None:
-        if self.path is None or not self.path.exists():
+        if self.path is None:
             return
         try:
-            loaded = json.loads(self.path.read_text(encoding="utf-8"))
+            # Saves use atomic replacement. Stat the descriptor we actually
+            # read, so a concurrent replace cannot mark old data as current.
+            with self.path.open(encoding="utf-8") as source:
+                st = os.fstat(source.fileno())
+                version = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+                if self._loaded_file == version:
+                    return
+                loaded = json.load(source)
         except (OSError, ValueError):
             return
         if isinstance(loaded, dict) and isinstance(loaded.get("stations"), dict):
             self._data = loaded
+            self._loaded_file = version
+
+    def refresh_after_handoff(self) -> None:
+        """Reconcile the standby's snapshot after acquiring exclusive ownership."""
+        with self._lock:
+            self._load()
 
     def _save(self) -> None:
         if self.path is None:

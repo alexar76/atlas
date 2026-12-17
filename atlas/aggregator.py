@@ -68,6 +68,7 @@ class Aggregator:
         self._fire_viewport_pin_until: float = 0.0
         self._gaia = GaiaClient(self.settings)
         self._store = ReadingStore(self.settings)
+        self.standby = False
         self._poll_count = 0
         self._poll_errors = 0
         self._last_ok_at: float | None = None
@@ -203,6 +204,15 @@ class Aggregator:
             },
         }
 
+    def set_standby(self, enabled: bool) -> None:
+        """Share the upstream rate budget during a two-listener deployment."""
+        self.standby = enabled
+        self._gaia.settings = self.settings
+        if enabled:
+            self._gaia.settings = self.settings.model_copy(update={
+                "gaia_requests_per_minute": min(36.0, self.settings.gaia_requests_per_minute)
+            })
+
     async def start(self) -> None:
         current_loop = asyncio.get_running_loop()
         if self._loop is not current_loop:
@@ -294,7 +304,7 @@ class Aggregator:
             and str((STATION_CATALOG.get(d) or {}).get("layer") or "")
             not in {"radnet", "dart", "water_quality"}
         ]
-        if not wanted:
+        if not wanted or self.standby:
             return
         ttl = self.settings.reading_ttl_s
         stale = [
@@ -618,18 +628,25 @@ class Aggregator:
         }
 
     def health(self) -> dict[str, Any]:
-        snap = self.snapshot()
+        # A health probe should never merge station readings, expand clusters
+        # or recompute layer counts. Reuse the last published map's counters.
+        fleet = self._snapshot
+        published = self._public_snap
+        generated = fleet.get("_monotonic")
+        summary = (published if published is not None
+                   and published.get("_fleet_mono") == generated else fleet).get("summary", {})
+        age_ms = max(0, int((time.monotonic() - generated) * 1000)) if generated is not None else 0
         return {
-            "ok": snap.get("status") in {"ok", "degraded", "starting"},
+            "ok": fleet.get("status") in {"ok", "degraded", "starting"},
             "service": "atlas",
             "version": __version__,
-            "status": snap.get("status"),
-            "stale": snap.get("stale"),
+            "status": fleet.get("status"),
+            "stale": age_ms > int(self.settings.stale_after_s * 1000),
             "poll_count": self._poll_count,
             "poll_errors": self._poll_errors,
             "subscribers": len(self._subscribers),
-            "stations": snap.get("summary", {}).get("stations", 0),
-            "cached_readings": snap.get("summary", {}).get("cached_readings", 0),
+            "stations": summary.get("stations", 0),
+            "cached_readings": summary.get("cached_readings", 0),
             "gaia": self.settings.gaia_url.rstrip("/"),
         }
 
@@ -875,6 +892,12 @@ class Aggregator:
                     interval = self.settings.fleet_poll_interval_s or self.settings.poll_interval_s
                     if interval > 0:
                         budget = min(budget, interval)
+                if self.standby:
+                    # Include the two cluster parents verified by the public
+                    # rollout probes before routing the first map request.
+                    priority = [did for did in ("gnss-ga-01", "usdm-01")
+                                if did in wanted_ids and self._can_read(did)]
+                    event_ids = list(dict.fromkeys(priority + event_ids))
                 ready = [did for did in event_ids if not self._store.lock_for(did).locked()]
                 if ready:
                     await self._ensure_readings(ready, force=False, deadline_s=budget)
@@ -1901,12 +1924,20 @@ class Aggregator:
         # An explicit ?fresh=1 is the operator's own call and may wait; an
         # ordinary click gets a budget so the panel always answers.
         budget = None if fresh else (float(self.settings.detail_budget_s or 0.0) or None)
-        stations = await self._ensure_readings(
-            [device_id],
-            force=force,
-            ttl=0.0 if force else self.settings.detail_fresh_s,
-            deadline_s=budget,
-        )
+        fixed = fleet_mod.fixed_station(device_id)
+        # Background GAIA reads share a paced queue with map clicks. A card
+        # can present its previous reading while a single fetch finishes.
+        if fixed and not fresh and budget:
+            budget = min(budget, 0.4)
+        if fixed and not fresh and self._store.lock_for(device_id).locked():
+            stations = []
+        else:
+            stations = await self._ensure_readings(
+                [device_id],
+                force=force,
+                ttl=0.0 if force else self.settings.detail_fresh_s,
+                deadline_s=budget,
+            )
         # A poll can withdraw the device while a detail request is in flight.
         if not self._can_read(device_id):
             detail = build_detail(self._pin_from_catalog(device_id), cached=False, age_ms=-1)
@@ -1946,7 +1977,8 @@ class Aggregator:
             detail["refreshing"] = self._store.lock_for(device_id).locked()
             if detail["refreshing"]:
                 detail["status_line"] = f"{detail.get('status_line') or ''} · refreshing".strip(" ·")
-        await self._publish()
+        if self._subscribers:
+            await self._publish()
         return detail
 
 

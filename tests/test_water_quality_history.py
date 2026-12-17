@@ -82,3 +82,43 @@ def test_water_quality_map_has_one_nonempty_point_per_station():
     assert (points[0]["lat"], points[0]["lon"]) == (38.9, -77.1)
     assert points[0]["approval_status"] == "Provisional"
     assert points[0]["observation_metadata"]["ph"]["qualifier"] == "Ice"
+
+
+def test_handoff_does_not_decode_unchanged_history(tmp_path, monkeypatch):
+    import json
+
+    path = tmp_path / "history.json"
+    path.write_text('{"stations":{"123":{"checks":1}}}', encoding="utf-8")
+    store = WaterQualityHistoryStore(str(path))
+    original = store._data
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("unchanged history was decoded twice")
+
+    monkeypatch.setattr(json, "loads", unexpected)
+    store.refresh_after_handoff()
+    assert store._data is original
+
+
+def test_handoff_recognizes_same_size_replacement_during_load(tmp_path, monkeypatch):
+    import json
+    import os
+
+    path = tmp_path / "history.json"
+    path.write_text('{"stations":{"123":{"checks":1}}}', encoding="utf-8")
+    new = tmp_path / "new.json"
+    new.write_text('{"stations":{"123":{"checks":2}}}', encoding="utf-8")
+    stamp = path.stat().st_mtime_ns
+    os.utime(new, ns=(stamp, stamp))
+    decode = json.load
+
+    def replace_before_decode(source):
+        new.replace(path)
+        return decode(source)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(json, "load", replace_before_decode)
+        store = WaterQualityHistoryStore(str(path))
+    assert store._data["stations"]["123"]["checks"] == 1
+    store.refresh_after_handoff()
+    assert store._data["stations"]["123"]["checks"] == 2
