@@ -122,3 +122,30 @@ def test_handoff_recognizes_same_size_replacement_during_load(tmp_path, monkeypa
     assert store._data["stations"]["123"]["checks"] == 1
     store.refresh_after_handoff()
     assert store._data["stations"]["123"]["checks"] == 2
+
+
+def test_lazy_history_survives_reload_and_concurrent_first_access(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    path = tmp_path / "history.json"
+    path.write_text('{"stations":{"123":{"checks":1}}}', encoding="utf-8")
+    store = WaterQualityHistoryStore(str(path), lazy=True)
+    calls = []
+    load = store._load
+
+    def counted_load():
+        calls.append(True)
+        load()
+
+    monkeypatch.setattr(store, "_load", counted_load)
+    store.refresh_after_handoff()
+    assert calls == []
+    path.write_text('{"stations":{"123":{"checks":2}}}', encoding="utf-8")
+    with ThreadPoolExecutor(max_workers=4) as readers:
+        results = list(readers.map(store.summary, ["123"] * 8))
+    assert len(calls) == 1
+    assert all(row["uptime_checks"] == 2 for row in results)
+
+    path.write_text('{"stations":{"123":{"checks":3}}}', encoding="utf-8")
+    store.refresh_after_handoff()
+    assert store.summary("123")["uptime_checks"] == 3

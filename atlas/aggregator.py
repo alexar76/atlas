@@ -116,6 +116,7 @@ class Aggregator:
         self._wq_history = WaterQualityHistoryStore(
             self.settings.water_quality_history_path,
             history_limit=self.settings.water_quality_history_limit,
+            lazy=True,
         )
         self._point_registry: OrderedDict[str, tuple[dict[str, Any], float]] = OrderedDict()
         self._regional_cache: OrderedDict[tuple, tuple[dict[str, Any], float]] = OrderedDict()
@@ -1025,6 +1026,7 @@ class Aggregator:
         task = self._wq_view_tasks.get(key)
         if task is None or task.done():
             async def fetch() -> dict[str, Any]:
+                await asyncio.to_thread(self._wq_history.ensure_loaded)
                 token = _P4_QUERY.set({"bbox": bbox})
                 try:
                     try:
@@ -1380,9 +1382,15 @@ class Aggregator:
             dense_parents, expand=True,
             drap_resolution=drap_resolution, drap_bbox=(mw, ms, me, mn),
         )
-        for point in map_points:
-            if isinstance(point, dict) and point.get("layer") == "water_quality":
+        quality_points = [
+            point for point in map_points
+            if isinstance(point, dict) and point.get("layer") == "water_quality"
+        ]
+        if quality_points:
+            await asyncio.to_thread(self._wq_history.ensure_loaded)
+            for point in quality_points:
                 point.update(self._wq_history.summary(str(point.get("station_id") or "")))
+
         def _in_view(p: dict[str, Any]) -> bool:
             bounds = p.get("event_bbox")
             if isinstance(bounds, list) and len(bounds) == 4:
@@ -1879,6 +1887,7 @@ class Aggregator:
                     detail["status_line"] = f"{detail['status_line']} · integrity refresh unavailable"
                     return detail
                 if device_id.startswith("usgs-wq-site-"):
+                    await asyncio.to_thread(self._wq_history.ensure_loaded)
                     pin = {
                         **pin,
                         **self._wq_history.detail(str(pin.get("station_id") or "")),

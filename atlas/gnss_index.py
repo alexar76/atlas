@@ -142,9 +142,6 @@ def materialize_gnss_cells(points: Iterable[dict[str, Any]]) -> list[dict[str, A
 
 
 def _station_inventory_size(station: dict[str, Any]) -> int:
-    points = normalized_hotspots(station)
-    if points is not None:
-        return len(points)
     for key in ("inventory_total", "hotspot_matched", "hotspot_count"):
         try:
             number = int(station.get(key))
@@ -163,7 +160,7 @@ def integrity_counts(stations: Iterable[dict[str, Any]]) -> dict[str, Any]:
     (stations, degraded cells, reported interference) even when those pins are
     not on the wire.
     """
-    gnss_points: list[dict[str, Any]] = []
+    scores_by_cell: dict[str, list[float]] = {}
     stations_total = 0
     reporting = 0
     interference = 0
@@ -173,8 +170,7 @@ def integrity_counts(stations: Iterable[dict[str, Any]]) -> dict[str, Any]:
         layer = str(station.get("layer") or "")
         if layer == "gnss":
             points = normalized_hotspots(station)
-            size = _station_inventory_size(station)
-            stations_total += size
+            stations_total += len(points) if points is not None else _station_inventory_size(station)
             if points:
                 for row, lat, lon in points:
                     score = row.get("degradation_score")
@@ -183,19 +179,12 @@ def integrity_counts(stations: Iterable[dict[str, Any]]) -> dict[str, Any]:
                     ))
                     if state not in ("unknown", ""):
                         reporting += 1
-                    gnss_points.append({
-                        "id": row.get("point_id") or f"gnss-station:{row.get('station_id')}",
-                        "lat": lat,
-                        "lon": lon,
-                        "live": station.get("live"),
-                        "online": station.get("online"),
-                        "source": row.get("source") or station.get("source"),
-                        "values": row,
-                    })
-            elif station.get("online") and size:
-                # Inventory is known but the coordinate array is not on this
-                # parent (count-only / stripped). Do not invent per-station state.
-                pass
+                    point_id = row.get("point_id") or f"gnss-station:{row.get('station_id')}"
+                    if str(point_id).startswith("gnss-station:"):
+                        cell_id, _scheme = grid_cell_id(lat, lon)
+                        scores = scores_by_cell.setdefault(cell_id, [])
+                        if isinstance(score, (int, float)):
+                            scores.append(float(score))
         elif layer == "jamming":
             points = normalized_hotspots(station)
             if points is not None:
@@ -206,10 +195,14 @@ def integrity_counts(stations: Iterable[dict[str, Any]]) -> dict[str, Any]:
                 except (TypeError, ValueError):
                     pass
 
-    cells = materialize_gnss_cells(gnss_points) if gnss_points else []
-    degraded = sum(1 for cell in cells if cell.get("state") == "degraded")
-    severe = sum(1 for cell in cells if cell.get("state") == "severe_degradation")
-    unknown_cells = sum(1 for cell in cells if cell.get("state") == "unknown")
+    # The sidebar only needs cell states. Avoid constructing polygons and
+    # station evidence lists on the same event loop that answers health checks.
+    degraded = severe = unknown_cells = 0
+    for scores in scores_by_cell.values():
+        state = state_for_score(round(sum(scores) / len(scores), 2) if scores else None)
+        degraded += state == "degraded"
+        severe += state == "severe_degradation"
+        unknown_cells += state == "unknown"
     return {
         "stations_total": stations_total,
         "stations_reporting_now": reporting,

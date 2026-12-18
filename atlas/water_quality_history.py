@@ -31,13 +31,22 @@ def _in_bbox(lat: float, lon: float, bbox: tuple[float, float, float, float]) ->
 
 
 class WaterQualityHistoryStore:
-    def __init__(self, path: str, *, history_limit: int = 96) -> None:
+    def __init__(self, path: str, *, history_limit: int = 96, lazy: bool = False) -> None:
         self.path = Path(path) if str(path or "").strip() else None
         self.history_limit = max(4, min(int(history_limit), 2_000))
         self._lock = threading.RLock()
         self._data: dict[str, Any] = {"version": 1, "stations": {}}
         self._loaded_file: tuple[int, ...] | None = None
-        self._load()
+        self._initialized = False
+        if not lazy:
+            self.ensure_loaded()
+
+    def ensure_loaded(self) -> None:
+        """Load the historical registry on first use."""
+        with self._lock:
+            if not self._initialized:
+                self._load()
+                self._initialized = True
 
     def _load(self) -> None:
         if self.path is None:
@@ -60,7 +69,8 @@ class WaterQualityHistoryStore:
     def refresh_after_handoff(self) -> None:
         """Reconcile the standby's snapshot after acquiring exclusive ownership."""
         with self._lock:
-            self._load()
+            if self._initialized:
+                self._load()
 
     def _save(self) -> None:
         if self.path is None:
@@ -112,6 +122,7 @@ class WaterQualityHistoryStore:
         polled_at: str | None = None,
     ) -> None:
         """Import registry rows and record one availability check per fresh poll."""
+        self.ensure_loaded()
         at = polled_at or utc_now()
         with self._lock:
             stations = self._data.setdefault("stations", {})
@@ -173,6 +184,7 @@ class WaterQualityHistoryStore:
             self._save()
 
     def summary(self, station_id: str) -> dict[str, Any]:
+        self.ensure_loaded()
         with self._lock:
             state = (self._data.get("stations") or {}).get(str(station_id))
             if not isinstance(state, dict):
@@ -191,6 +203,7 @@ class WaterQualityHistoryStore:
             }
 
     def detail(self, station_id: str) -> dict[str, Any]:
+        self.ensure_loaded()
         with self._lock:
             state = (self._data.get("stations") or {}).get(str(station_id))
             if not isinstance(state, dict):

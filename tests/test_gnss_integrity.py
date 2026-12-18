@@ -175,6 +175,34 @@ def test_integrity_counts_name_stations_not_two_parents():
     assert counts["reported_interference_zones"] == 0
 
 
+
+def test_integrity_counts_match_materialized_cell_states_without_building_geometry(monkeypatch):
+    from atlas import gnss_index
+
+    rows = [
+        {"station_id": "A", "latitude": 51.01, "longitude": 4.01, "degradation_score": 40.0},
+        {"station_id": "B", "latitude": 51.01, "longitude": 4.01, "degradation_score": 80.0},
+        {"station_id": "C", "latitude": 41.0, "longitude": 12.0, "degradation_score": 90.0},
+        {"station_id": "D", "latitude": 61.0, "longitude": 18.0},
+    ]
+    reference = gnss_index.materialize_gnss_cells(
+        {"id": f"gnss-station:{r['station_id']}", "lat": r["latitude"],
+         "lon": r["longitude"], "values": r}
+        for r in rows
+    )
+
+    def unexpected_geometry(*args):
+        raise AssertionError("summary built geometry")
+
+    monkeypatch.setattr(gnss_index, "_cell_shape", unexpected_geometry)
+    counts = integrity_counts([{"id": "gnss-ga-01", "layer": "gnss", "hotspots": rows}])
+    for key, state in (("degraded_cells", "degraded"), ("severe_cells", "severe_degradation"),
+                       ("unknown_coverage_cells", "unknown")):
+        assert counts[key] == sum(cell["state"] == state for cell in reference) == 1
+    assert counts["stations_total"] == 4
+    assert counts["stations_reporting_now"] == 3
+
+
 def test_degradation_copy_does_not_claim_rf_sensing():
     """Keep gaia.jamming.read (curated intel) distinct from this derived field."""
     cap = CAP_BY_ID["atlas.gnss.degradation.read@v1"]

@@ -80,7 +80,6 @@ def _cluster_count(station: dict[str, Any], layer: str) -> int | None:
     Other event layers must prefer the actual coordinate array; their sidebar
     total is a promise that the same number of objects can be inspected on the map.
     """
-    points = normalized_hotspots(station)
     if layer == "gnss":
         for key in ("inventory_total", "hotspot_count", "hotspot_matched"):
             if key not in station:
@@ -88,6 +87,8 @@ def _cluster_count(station: dict[str, Any], layer: str) -> int | None:
             number = _non_negative_int(station.get(key))
             if number is not None:
                 return number
+    points = normalized_hotspots(station)
+    if layer == "gnss":
         return len(points) if points is not None else None
     if layer == "water_quality" and points is not None:
         # Count the same stable station identities that expansion will expose;
@@ -140,7 +141,7 @@ def build_layer_counts(
         # the map. Count those points without claiming the source is live.
         live_sources = sum(1 for row in rows if row.get("online") and not row.get("stale"))
         has_cluster = any(
-            normalized_hotspots(row) is not None
+            isinstance(row.get("hotspots"), list)
             or any(key in row for key in ("hotspot_count", "hotspot_matched"))
             for row in rows
         )
