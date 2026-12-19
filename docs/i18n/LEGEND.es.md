@@ -8,7 +8,7 @@ Esta leyenda se genera desde `atlas.stations.LAYER_META` y `STATION_CATALOG`; no
 
 El color identifica la capa, no la gravedad ni la salud del sensor. Algunas capas relacionadas comparten color intencionadamente; se distinguen por la clave y el filtro de capa. Los estados LIVE/SIM y la disponibilidad se muestran por separado.
 
-El catálogo define actualmente 71 capas y 1231 dispositivos configurados. Las fuentes densas y de eventos pueden crear puntos de lectura adicionales en ejecución.
+El catálogo define actualmente 74 capas y 1315 dispositivos configurados. Las fuentes densas y de eventos pueden crear puntos de lectura adicionales en ejecución.
 
 El mapa completo también ofrece **Imágenes de radar de NOAA**, un ráster de reflectividad NOAA/NWS MRMS fuera del recuento de capas de datos. La fila `radar` muestra el estado de las estaciones NEXRAD.
 
@@ -16,7 +16,10 @@ En `flood`, `usgs-rtfi-01` identifica puntos evaluados donde se ha superado prov
 
 | Color | Clave de capa | Qué representa | Ejemplos de device_id |
 |---|---|---|---|
-| <span style="color:#fb923c">●</span> `#fb923c` | `fuel_price` | Precios de combustible | `fr-fuel-paris`, `fr-fuel-lyon`, `fr-fuel-marseille`, `fr-fuel-toulouse` +8 |
+| <span style="color:#fb923c">●</span> `#fb923c` | `fuel_price` | Precios de combustible | `it-fuel-roma`, `fr-fuel-paris`, `fr-fuel-lyon`, `fr-fuel-marseille` +20 |
+| <span style="color:#38bdf8">●</span> `#38bdf8` | `line_status` | Estado de líneas | `tfl-status-bakerloo`, `tfl-status-central`, `tfl-status-circle`, `tfl-status-district` +16 |
+| <span style="color:#a3e635">●</span> `#a3e635` | `grid_load` | Carga de red | `elia-load-01` |
+| <span style="color:#facc15">●</span> `#facc15` | `pollen_danger` | Peligro de polen | `dwd-pollen-11`, `dwd-pollen-12`, `dwd-pollen-20`, `dwd-pollen-31` +23 |
 | <span style="color:#c084fc">●</span> `#c084fc` | `airport_status` | Demoras en aeropuertos | `faa-status-atl`, `faa-status-aus`, `faa-status-bna`, `faa-status-bos` +26 |
 | <span style="color:#facc15">●</span> `#facc15` | `border_wait` | Esperas en frontera | `cbsa-wait-peace-bridge`, `cbp-wait-250401`, `cbp-wait-250601`, `cbp-wait-250302` +26 |
 | <span style="color:#f87171">●</span> `#f87171` | `avalanche` | Peligro de aludes | `varsom-3003`, `varsom-3010`, `varsom-3011`, `varsom-3014` +21 |
@@ -34,7 +37,7 @@ En `flood`, `usgs-rtfi-01` identifica puntos evaluados donde se ha superado prov
 | <span style="color:#2dd4bf">●</span> `#2dd4bf` | `ocean_obs` | Observaciones oceánicas | `smhi-ocean-flinten16-8m`, `smhi-ocean-flinten16-2m`, `smhi-ocean-flinten7-8m`, `smhi-ocean-kalmar2-0m` |
 | <span style="color:#c084fc">●</span> `#c084fc` | `smoke_forecast` | Pronóstico de humo | `eccc-smoke-seattle`, `eccc-smoke-toronto`, `eccc-smoke-calgary` |
 | <span style="color:#f472b6">●</span> `#f472b6` | `hf_absorption` | Absorción de radio HF | `swpc-drap-01` |
-| <span style="color:#3dd6c6">●</span> `#3dd6c6` | `weather` | Clima | `at-wx-wien-01`, `lt-wx-vilnius-01`, `lv-wx-riga-01`, `jp-wx-tokyo-01`, `cz-wx-praha-01`, `kr-wx-seoul-01` +265 |
+| <span style="color:#3dd6c6">●</span> `#3dd6c6` | `weather` | Clima | `at-wx-wien-01`, `lt-wx-vilnius-01`, `lv-wx-riga-01`, `jp-wx-tokyo-01`, `cz-wx-praha-01`, `kr-wx-seoul-01` +289 |
 | <span style="color:#7ec8ff">●</span> `#7ec8ff` | `air` | Aire | `pl-aq-warsaw-01`, `de-aq-berlin-01`, `hk-aqhi-centralwestern-01`, `sg-psi-central-01` +175 |
 | <span style="color:#4ea8de">●</span> `#4ea8de` | `tide` | Marea | `kartverket-tide-bgo`, `geonet-coastal-auct`, `ea-tide-e70039`, `uhslc-01` +29 |
 | <span style="color:#38bdf8">●</span> `#38bdf8` | `river` | Ríos | `arso-river-1060`, `chmi-river-042000`, `lt-hydro-kaunas-01`, `lv-hydro-riga-01`, `ie-river-athlone-01` +181 |

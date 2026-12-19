@@ -2103,6 +2103,131 @@ def _register_travel_and_alpine_points() -> None:
 _register_travel_and_alpine_points()
 
 
+def _register_open_eu_points() -> None:
+    """TfL line status, ARSO/DHMZ weather, Elia load, MIMIT fuel, DWD pollen danger."""
+
+    def point(device_id: str, layer: str, capability: str, lat: float, lon: float, label: str, place: str) -> None:
+        STATION_CATALOG[device_id] = {
+            "layer": layer, "capability": capability, "kind": "point", "mode": "live",
+            "label": label, "place": place, "lat": lat, "lon": lon, "max_ttl_s": 300,
+        }
+
+    tfl = (
+        ("bakerloo", 51.5152, -0.1419, "Oxford Circus"),
+        ("central", 51.5154, -0.0910, "Bank"),
+        ("circle", 51.5074, -0.1278, "Embankment"),
+        ("district", 51.4945, -0.1829, "Earl's Court"),
+        ("dlr", 51.5054, -0.0235, "Canary Wharf"),
+        ("elizabeth", 51.5170, -0.0810, "Liverpool Street"),
+        ("hammersmith-city", 51.4936, -0.2250, "Hammersmith"),
+        ("jubilee", 51.5010, -0.1254, "Westminster"),
+        ("liberty", 51.5810, 0.1830, "Romford"),
+        ("lioness", 51.5282, -0.1337, "Euston"),
+        ("metropolitan", 51.5225, -0.1631, "Baker Street"),
+        ("mildmay", 51.5416, -0.0034, "Stratford"),
+        ("northern", 51.5110, -0.0900, "Monument"),
+        ("piccadilly", 51.5100, -0.1340, "Piccadilly Circus"),
+        ("suffragette", 51.5396, 0.0810, "Barking"),
+        ("tram", 51.4214, -0.2064, "Wimbledon"),
+        ("victoria", 51.4965, -0.1447, "Victoria"),
+        ("waterloo-city", 51.5033, -0.1147, "Waterloo"),
+        ("weaver", 51.6310, 0.3300, "Shenfield"),
+        ("windrush", 51.5463, -0.1036, "Highbury & Islington"),
+    )
+    for line_id, lat, lon, station in tfl:
+        point(f"tfl-status-{line_id}", "line_status", "gaia.line.status.read@v1", lat, lon,
+              f"TfL · {line_id}", f"{station}, London (TfL line status · OGL; status ≠ weather)")
+
+    for device_id, lat, lon, place in (
+        ("si-wx-ljubljana-01", 46.0658, 14.5172, "Ljubljana Bežigrad"),
+        ("si-wx-maribor-01", 46.4800, 15.6869, "Maribor Edvard Rusjan Airport"),
+        ("si-wx-celje-01", 46.2447, 15.2525, "Celje"),
+        ("si-wx-novagorica-01", 45.8958, 13.6289, "Nova Gorica"),
+        ("si-wx-novomesto-01", 45.8019, 15.1822, "Novo Mesto"),
+        ("si-wx-murskasobota-01", 46.6525, 16.1961, "Murska Sobota"),
+        ("si-wx-portoroz-01", 45.4756, 13.6206, "Portorož Airport"),
+        ("si-wx-ratece-01", 46.4975, 13.7175, "Rateče"),
+        ("si-wx-postojna-01", 45.7664, 14.1975, "Postojna"),
+        ("si-wx-kocevje-01", 45.6453, 14.8542, "Kočevje"),
+        ("si-wx-crnomelj-01", 45.5603, 15.1508, "Črnomelj"),
+        ("si-wx-slovenjgradec-01", 46.4900, 15.1161, "Slovenj Gradec"),
+    ):
+        point(device_id, "weather", "gaia.weather.read@v1", lat, lon,
+              f"ARSO · {place}", f"{place}, Slovenia (Source: ARSO · station obs)")
+
+    for device_id, lat, lon, place in (
+        ("hr-wx-zagreb-01", 45.822, 16.034, "Zagreb-Maksimir"),
+        ("hr-wx-split-01", 43.508, 16.426, "Split-Marjan"),
+        ("hr-wx-rijeka-01", 45.337, 14.443, "Rijeka"),
+        ("hr-wx-osijek-01", 45.503, 18.561, "Osijek-Čepin"),
+        ("hr-wx-zadar-01", 44.130, 15.206, "Zadar"),
+        ("hr-wx-dubrovnik-01", 42.645, 18.085, "Dubrovnik"),
+        ("hr-wx-pula-01", 44.896, 13.932, "Pula Airport"),
+        ("hr-wx-varazdin-01", 46.283, 16.364, "Varaždin"),
+        ("hr-wx-sisak-01", 45.499, 16.367, "Sisak"),
+        ("hr-wx-karlovac-01", 45.494, 15.565, "Karlovac"),
+        ("hr-wx-sibenik-01", 43.728, 15.906, "Šibenik"),
+        ("hr-wx-otocac-01", 44.868, 15.227, "Otočac"),
+    ):
+        point(device_id, "weather", "gaia.weather.read@v1", lat, lon,
+              f"DHMZ · {place}", f"{place}, Croatia (DHMZ · Open Licence HR · station obs)")
+
+    point("elia-load-01", "grid_load", "gaia.grid.load.read@v1", 50.8503, 4.3517,
+          "Elia · measured load", "Belgium (Elia ods002 · CC BY 4.0; MW load ≠ CO₂)")
+
+    for slug, lat, lon, name in (
+        ("roma", 41.9028, 12.4964, "Roma"),
+        ("milano", 45.4642, 9.1900, "Milano"),
+        ("napoli", 40.8518, 14.2681, "Napoli"),
+        ("torino", 45.0703, 7.6869, "Torino"),
+        ("palermo", 38.1157, 13.3615, "Palermo"),
+        ("genova", 44.4056, 8.9463, "Genova"),
+        ("bologna", 44.4949, 11.3426, "Bologna"),
+        ("firenze", 43.7696, 11.2558, "Firenze"),
+        ("bari", 41.1171, 16.8719, "Bari"),
+        ("venezia", 45.4408, 12.3155, "Venezia"),
+        ("verona", 45.4384, 10.9916, "Verona"),
+        ("catania", 37.5079, 15.0830, "Catania"),
+    ):
+        point(f"it-fuel-{slug}", "fuel_price", "gaia.fuel.price.read@v1", lat, lon,
+              f"Pump prices · {name}", f"{name}, Italy (MIMIT daily extract · IODL 2.0)")
+
+    for key, lat, lon, name in (
+        ("11", 54.70, 8.70, "Inseln und Marschen"),
+        ("12", 54.00, 9.70, "Geest, Schleswig-Holstein und Hamburg"),
+        ("20", 53.80, 12.40, "Mecklenburg-Vorpommern"),
+        ("31", 53.10, 8.20, "Westl. Niedersachsen/Bremen"),
+        ("32", 52.60, 10.00, "Östl. Niedersachsen"),
+        ("41", 51.40, 6.80, "Rhein.-Westfäl. Tiefland"),
+        ("42", 52.00, 8.70, "Ostwestfalen"),
+        ("43", 51.20, 8.00, "Mittelgebirge NRW"),
+        ("50", 52.50, 13.40, "Brandenburg und Berlin"),
+        ("61", 52.00, 11.60, "Tiefland Sachsen-Anhalt"),
+        ("62", 51.80, 10.60, "Harz"),
+        ("71", 51.00, 11.00, "Tiefland Thüringen"),
+        ("72", 50.60, 10.80, "Mittelgebirge Thüringen"),
+        ("81", 51.30, 13.00, "Tiefland Sachsen"),
+        ("82", 50.60, 13.00, "Mittelgebirge Sachsen"),
+        ("91", 51.30, 9.50, "Nordhessen und hess. Mittelgebirge"),
+        ("92", 50.10, 8.70, "Rhein-Main"),
+        ("101", 49.50, 8.30, "Rhein, Pfalz, Nahe und Mosel"),
+        ("102", 50.00, 7.30, "Mittelgebirgsbereich Rheinland-Pfalz"),
+        ("103", 49.30, 6.90, "Saarland"),
+        ("111", 48.80, 8.20, "Oberrhein und unteres Neckartal"),
+        ("112", 49.00, 9.80, "Hohenlohe/mittlerer Neckar/Oberschwaben"),
+        ("113", 48.00, 8.30, "Mittelgebirge Baden-Württemberg"),
+        ("121", 47.80, 11.00, "Allgäu/Oberbayern/Bay. Wald"),
+        ("122", 48.80, 12.00, "Donauniederungen"),
+        ("123", 49.30, 11.50, "Bayern nördlich der Donau"),
+        ("124", 49.80, 10.00, "Mainfranken"),
+    ):
+        point(f"dwd-pollen-{key}", "pollen_danger", "gaia.pollen.danger.read@v1", lat, lon,
+              f"DWD pollen · {name}", f"{name}, Germany (DWD danger index 0–3 · CC BY 4.0; index ≠ grains)")
+
+
+_register_open_eu_points()
+
+
 for _did, _layer, _cap, _lat, _lon, _label, _place, _ttl in (
     ("ndw-ev-charging-01", "ev_charging", "ev.charging", 52.09, 5.12, "NDW DOT-NL", "Netherlands", 60),
     ("bc-wildfire-01", "wildfire_perimeters", "fire.perimeters", 53.7, -126.6,
@@ -2157,6 +2282,21 @@ LAYER_META: dict[str, dict[str, Any]] = {
         "color": "#fb923c", "label": "Fuel prices",
         "labels": {"en": "Fuel prices", "ru": "Цены на топливо", "es": "Precios de combustible",
                    "fr": "Prix des carburants", "zh": "燃油价格"},
+    },
+    "line_status": {
+        "color": "#38bdf8", "label": "Line status",
+        "labels": {"en": "Line status", "ru": "Статус линий", "es": "Estado de líneas",
+                   "fr": "État des lignes", "zh": "线路状态"},
+    },
+    "grid_load": {
+        "color": "#a3e635", "label": "Grid load",
+        "labels": {"en": "Grid load", "ru": "Нагрузка сети", "es": "Carga de red",
+                   "fr": "Charge du réseau", "zh": "电网负荷"},
+    },
+    "pollen_danger": {
+        "color": "#facc15", "label": "Pollen danger",
+        "labels": {"en": "Pollen danger", "ru": "Пыльцевая опасность", "es": "Peligro de polen",
+                   "fr": "Danger pollinique", "zh": "花粉危险指数"},
     },
     "airport_status": {
         "color": "#c084fc", "label": "Airport delays",

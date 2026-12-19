@@ -43,12 +43,14 @@ _OBSERVATION_TTL_S = {
     "arso-river-": 7200, "kartverket-tide-": 7200, "noaa-airgap-": 1080,
     "aoml-drifter-": 21600,
     "ch-pollen-": 7200, "ie-buoy-": 7200, "au-wave-": 7200,
-    "slf-snow-": 10800, "dk-grid-": 2700, "fr-fuel-": 7 * 86400,
+    "slf-snow-": 10800, "dk-grid-": 2700, "fr-fuel-": 7 * 86400, "it-fuel-": 7 * 86400,
+    "si-wx-": 10800, "hr-wx-": 10800, "elia-load-": 5400,
 }
 # Published snapshots: usable until this long after the publisher's own timestamp.
-_PUBLISHED_TTL_S = {"faa-status-": 1800, "cbp-wait-": 2700, "cbsa-wait-": 5400}
+# TfL fromDate is when the current status began; a morning delay is still live at dusk.
+_PUBLISHED_TTL_S = {"faa-status-": 1800, "cbp-wait-": 2700, "cbsa-wait-": 5400, "tfl-status-": 129600}
 # Forecast bulletins carry their own end of validity.
-_BULLETIN_PREFIXES = ("varsom-", "slf-aval-")
+_BULLETIN_PREFIXES = ("varsom-", "slf-aval-", "dwd-pollen-")
 _FINTRAFFIC_NOTICE_IDS = {"fintraffic-road-announcements-01", "fintraffic-roadworks-01"}
 NDW_NOTICE_IDS = frozenset({"ndw-road-srti-01", "ndw-road-closures-01"})
 _SNAPSHOT_TTLS_S = {

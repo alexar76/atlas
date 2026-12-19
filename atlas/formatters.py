@@ -31,6 +31,15 @@ FIELD_META: dict[str, dict[str, str]] = {
     "petrol_sp98_eur_l": {"label": "Petrol SP98, median", "unit": "€/L", "hint": "Median pump price among stations within 5 km"},
     "petrol_sp98_min_eur_l": {"label": "Petrol SP98, lowest", "unit": "€/L", "hint": "Lowest pump price among stations within 5 km"},
     "fuel_station_count": {"label": "Stations counted", "unit": "", "hint": "Stations with a price updated in the last 7 days"},
+    "petrol_benzina_eur_l": {"label": "Petrol Benzina, median", "unit": "€/L", "hint": "Median Benzina price among stations within 5 km"},
+    "petrol_benzina_min_eur_l": {"label": "Petrol Benzina, lowest", "unit": "€/L", "hint": "Lowest Benzina price among stations within 5 km"},
+    "line_status_severity": {"label": "Line status severity", "unit": "", "hint": "TfL severity; 10 is Good Service, lower is worse"},
+    "line_disrupted": {"label": "Line disrupted", "unit": "", "hint": "1 when TfL does not report Good Service"},
+    "demand_mw": {"label": "Measured load", "unit": "MW", "hint": "Measured electrical load; not CO₂ intensity"},
+    "pollen_danger_index": {"label": "Pollen danger index", "unit": "/3", "hint": "DWD forecast danger index 0–3; not a grain count"},
+    **{f"pollen_danger_{stem}": {"label": f"{stem.title()} danger", "unit": "/3",
+                                "hint": "DWD forecast danger index 0–3; not grains/m³"}
+       for stem in ("birch", "grass", "alder", "hazel", "ash", "mugwort", "ragweed", "rye")},
     "delay_program_active": {"label": "FAA program in effect", "unit": "", "hint": "1 when the FAA lists a ground stop or delay program"},
     "ground_stop": {"label": "Ground stop", "unit": "", "hint": "1 while departures to this airport are held at their origin"},
     "ground_delay_avg_min": {"label": "Ground delay, average", "unit": "min", "hint": "FAA ground delay program average"},
@@ -401,7 +410,10 @@ FIELD_META: dict[str, dict[str, str]] = {
 }
 
 LAYER_BLURB: dict[str, str] = {
-    "fuel_price": "Pump prices from France’s national Prix des carburants feed (DGCCRF, Licence Ouverte 2.0): median and lowest price among stations within 5 km of the city centre.",
+    "fuel_price": "Pump prices from France’s Prix des carburants (DGCCRF, Licence Ouverte 2.0) and Italy’s MIMIT daily extract (IODL 2.0): median and lowest price among stations within 5 km of the city centre.",
+    "line_status": "TfL Unified API live line status for a named London rail line (OGL). Status ≠ weather and not a train position.",
+    "grid_load": "Elia ods002 measured Belgian total load in MW (CC BY 4.0). Measured demand, never CO₂ intensity.",
+    "pollen_danger": "DWD Pollenflug-Gefahrenindex (CC BY 4.0): regional forecast danger index 0–3. Index ≠ station grain counts.",
     "airport_status": "FAA National Airspace System status: ground stops and delay programs in effect at the airport. Not a per-flight delay.",
     "border_wait": "U.S. Customs and Border Protection estimated waits at a land crossing, standard lanes, entering the United States. Map position is approximate.",
     "avalanche": "Regional avalanche danger from the public bulletins of NVE Varsom (Norway, NLOD) and WSL SLF (Switzerland, CC BY 4.0). A regional forecast, not a slope assessment.",
@@ -561,9 +573,22 @@ def headline(layer: str, values: dict[str, Any]) -> str:
             peak = _fmt_num(values.get("forecast_stage_m"), digits=2)
             return f"Forecast peak {peak} m" if peak is not None else "River forecast"
         if layer == "fuel_price":
-            diesel, e10 = (_fmt_num(values.get(key), digits=3) for key in ("diesel_eur_l", "petrol_e10_eur_l"))
-            parts = [f"{name} {price} €/L" for name, price in (("Diesel", diesel), ("E10", e10)) if price is not None]
+            diesel, e10, benzina = (_fmt_num(values.get(key), digits=3) for key in (
+                "diesel_eur_l", "petrol_e10_eur_l", "petrol_benzina_eur_l"))
+            parts = [f"{name} {price} €/L" for name, price in (
+                ("Diesel", diesel), ("E10", e10), ("Benzina", benzina)) if price is not None]
             return " · ".join(parts) if parts else "Fuel prices"
+        if layer == "line_status":
+            if values.get("line_disrupted") == 0:
+                return "Good Service"
+            severity = _fmt_num(values.get("line_status_severity"), digits=0)
+            return f"Severity {severity}" if severity is not None else "Line status"
+        if layer == "grid_load":
+            load = _fmt_num(values.get("demand_mw"), digits=0)
+            return f"Load {load} MW" if load is not None else "Grid load"
+        if layer == "pollen_danger":
+            index = _fmt_num(values.get("pollen_danger_index"), digits=0)
+            return f"Danger {index}/3" if index is not None else "Pollen danger"
         if layer == "airport_status":
             if values.get("ground_stop") == 1:
                 return "Ground stop"

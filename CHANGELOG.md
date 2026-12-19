@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-19
+
+### Removed
+
+- Keys stored as SHA-256 fingerprints are no longer recognized; only PBKDF2
+  fingerprints are. 0.5.2 accepted both. On the public node this affects five
+  accounts issued on 2026-09-12 (four of our own cite desks and one test
+  account), unused since that day. Closes the CodeQL weak-hashing alerts.
+
+### Upgrade notes
+
+- An account whose ledger row still holds a SHA-256 fingerprint needs a new key.
+
 ## [0.5.2] - 2026-12-13
 
 ### Fixed

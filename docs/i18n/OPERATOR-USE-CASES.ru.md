@@ -113,6 +113,12 @@ GAIA **invoke** обычно только `device_id` для устройств 
 | Сообщило ли JMA о землетрясении? | `jma-quake-01` | Официальный JMA `list.json`; не p2pquake и не замена USGS/EMSC. |
 | Какой тайфун активен в северо-западной части Тихого океана? | `jma-typhoon-01` | JMA targetTc, Public Data License; пустой сезон → offline, не NHC/JTWC. |
 | Какая in-situ погода в **Чехии**? | `cz-wx-*-01` | ČHMÚ climate-now, **CC BY 4.0**; не Open-Meteo как станция. |
+| Каков живой статус этой лондонской линии TfL? | `tfl-status-*` | TfL Unified API, **OGL**; статус ≠ погода и не позиция поезда. |
+| Какая in-situ погода в **Словении** (не реки ARSO)? | `si-wx-*-01` | ARSO surface observations, **Source: ARSO**. |
+| Какая in-situ погода в **Хорватии**? | `hr-wx-*-01` | DHMZ current observations, **Open Licence Croatia**; не прогноз. |
+| Какова измеренная нагрузка бельгийской сети? | `elia-load-01` | Elia ods002 MW, **CC BY 4.0**; нагрузка ≠ CO₂. |
+| Каковы цены на топливо в этом **итальянском** городе? | `it-fuel-*` | MIMIT суточная выгрузка, **IODL 2.0**; 5 км, окно 7 дней. |
+| Каков индекс пыльцевой опасности DWD для этого региона Германии? | `dwd-pollen-*` | DWD индекс 0–3, **CC BY 4.0**; индекс ≠ зёрна. |
 | Какая in-situ погода в **Корее**? | `kr-wx-*-01` | KMA ASOS, Public Nuri Type 1; нужен `GAIA_KMA_SERVICE_KEY`, не AirKorea. |
 | Есть ли наблюдаемое наводнение Copernicus? | `gfm-flood-01` | Copernicus GFM, **CC BY 4.0**; нужен `GAIA_GFM_TOKEN`, не GloFAS-прогноз. |
 | Каков робастный консенсус температур Estonia EWS сейчас? | `atlas.field.consensus@v1`, mesh `ee-wx` | Медиана / biweight LIVE in-situ показаний с квитанцией; не прогноз и не национальная официальная цифра. |

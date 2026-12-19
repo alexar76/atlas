@@ -111,6 +111,12 @@ El mismo filtro comercial que LIVE-RELAYS. Un caso que falle una fila es **Hold*
 | ¿Informó JMA un terremoto? | `jma-quake-01` | `list.json` oficial de JMA; no p2pquake ni reemplazo de USGS/EMSC. |
 | ¿Qué tifón está activo en el Pacífico noroccidental? | `jma-typhoon-01` | JMA targetTc, Public Data License; temporada vacía → offline, no NHC/JTWC. |
 | ¿Cuál es el tiempo in situ en la **República Checa**? | `cz-wx-*-01` | ČHMÚ climate-now, **CC BY 4.0**; no Open-Meteo como estación. |
+| ¿Cuál es el estado en vivo de esta línea TfL de Londres? | `tfl-status-*` | TfL Unified API, **OGL**; el estado ≠ tiempo y no es la posición de un tren. |
+| ¿Cuál es el tiempo in situ en **Eslovenia** (no los ríos ARSO)? | `si-wx-*-01` | Observaciones de superficie ARSO, **Source: ARSO**. |
+| ¿Cuál es el tiempo in situ en **Croacia**? | `hr-wx-*-01` | Observaciones actuales DHMZ, **Open Licence Croatia**; no es un pronóstico. |
+| ¿Cuál es la carga medida de la red belga? | `elia-load-01` | Elia ods002 MW, **CC BY 4.0**; carga ≠ CO₂. |
+| ¿Cuáles son los precios de combustible en esta ciudad **italiana**? | `it-fuel-*` | Extracto diario MIMIT, **IODL 2.0**; 5 km, ventana de 7 días. |
+| ¿Cuál es el índice de peligro de polen DWD de esta región alemana? | `dwd-pollen-*` | Índice DWD 0–3, **CC BY 4.0**; índice ≠ granos. |
 | ¿Cuál es el tiempo in situ en **Corea**? | `kr-wx-*-01` | KMA ASOS, Public Nuri Type 1; requiere `GAIA_KMA_SERVICE_KEY`, no AirKorea. |
 | ¿Hay inundación observada por Copernicus? | `gfm-flood-01` | Copernicus GFM, **CC BY 4.0**; requiere `GAIA_GFM_TOKEN`, no es el pronóstico GloFAS. |
 | ¿Cuál es el consenso robusto de temperaturas Estonia EWS ahora? | `atlas.field.consensus@v1`, malla `ee-wx` | Mediana / biweight de lecturas LIVE in situ con recibo; no es pronóstico ni cifra nacional oficial. |

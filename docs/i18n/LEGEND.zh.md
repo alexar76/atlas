@@ -8,7 +8,7 @@
 
 颜色标识图层，不表示严重程度或传感器健康状态。部分相关图层有意共用颜色；请通过图层键和筛选器区分。LIVE/SIM 状态与可用性另行显示。
 
-当前目录定义了 71 个图层和 1231 个已配置设备。事件和密集数据源可在运行时创建更多读数点。
+当前目录定义了 74 个图层和 1315 个已配置设备。事件和密集数据源可在运行时创建更多读数点。
 
 完整地图还提供 **NOAA 雷达影像**。这是一层不计入数据图层总数的 NOAA/NWS MRMS 反射率栅格。下表的 `radar` 行表示 NEXRAD 站点状态。
 
@@ -16,7 +16,10 @@
 
 | 颜色 | 图层键 | 表示内容 | device_id 示例 |
 |---|---|---|---|
-| <span style="color:#fb923c">●</span> `#fb923c` | `fuel_price` | 燃油价格 | `fr-fuel-paris`, `fr-fuel-lyon`, `fr-fuel-marseille`, `fr-fuel-toulouse` +8 |
+| <span style="color:#fb923c">●</span> `#fb923c` | `fuel_price` | 燃油价格 | `it-fuel-roma`, `fr-fuel-paris`, `fr-fuel-lyon`, `fr-fuel-marseille` +20 |
+| <span style="color:#38bdf8">●</span> `#38bdf8` | `line_status` | 线路状态 | `tfl-status-bakerloo`, `tfl-status-central`, `tfl-status-circle`, `tfl-status-district` +16 |
+| <span style="color:#a3e635">●</span> `#a3e635` | `grid_load` | 电网负荷 | `elia-load-01` |
+| <span style="color:#facc15">●</span> `#facc15` | `pollen_danger` | 花粉危险指数 | `dwd-pollen-11`, `dwd-pollen-12`, `dwd-pollen-20`, `dwd-pollen-31` +23 |
 | <span style="color:#c084fc">●</span> `#c084fc` | `airport_status` | 机场延误 | `faa-status-atl`, `faa-status-aus`, `faa-status-bna`, `faa-status-bos` +26 |
 | <span style="color:#facc15">●</span> `#facc15` | `border_wait` | 口岸等候 | `cbsa-wait-peace-bridge`, `cbp-wait-250401`, `cbp-wait-250601`, `cbp-wait-250302` +26 |
 | <span style="color:#f87171">●</span> `#f87171` | `avalanche` | 雪崩危险 | `varsom-3003`, `varsom-3010`, `varsom-3011`, `varsom-3014` +21 |
@@ -34,7 +37,7 @@
 | <span style="color:#2dd4bf">●</span> `#2dd4bf` | `ocean_obs` | 海洋观测 | `smhi-ocean-flinten16-8m`, `smhi-ocean-flinten16-2m`, `smhi-ocean-flinten7-8m`, `smhi-ocean-kalmar2-0m` |
 | <span style="color:#c084fc">●</span> `#c084fc` | `smoke_forecast` | 烟霾预报 | `eccc-smoke-seattle`, `eccc-smoke-toronto`, `eccc-smoke-calgary` |
 | <span style="color:#f472b6">●</span> `#f472b6` | `hf_absorption` | 高频无线电吸收 | `swpc-drap-01` |
-| <span style="color:#3dd6c6">●</span> `#3dd6c6` | `weather` | 天气 | `at-wx-wien-01`, `lt-wx-vilnius-01`, `lv-wx-riga-01`, `jp-wx-tokyo-01`, `cz-wx-praha-01`, `kr-wx-seoul-01` +265 |
+| <span style="color:#3dd6c6">●</span> `#3dd6c6` | `weather` | 天气 | `at-wx-wien-01`, `lt-wx-vilnius-01`, `lv-wx-riga-01`, `jp-wx-tokyo-01`, `cz-wx-praha-01`, `kr-wx-seoul-01` +289 |
 | <span style="color:#7ec8ff">●</span> `#7ec8ff` | `air` | 空气质量 | `pl-aq-warsaw-01`, `de-aq-berlin-01`, `hk-aqhi-centralwestern-01`, `sg-psi-central-01` +175 |
 | <span style="color:#4ea8de">●</span> `#4ea8de` | `tide` | 潮汐 | `kartverket-tide-bgo`, `geonet-coastal-auct`, `ea-tide-e70039`, `uhslc-01` +29 |
 | <span style="color:#38bdf8">●</span> `#38bdf8` | `river` | 河流 | `arso-river-1060`, `chmi-river-042000`, `lt-hydro-kaunas-01`, `lv-hydro-riga-01`, `ie-river-athlone-01` +181 |

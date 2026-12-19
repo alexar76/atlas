@@ -86,6 +86,12 @@ These are the same commercial filter as LIVE-RELAYS. A use case that fails one r
 | Are there Autobahn congestion / incident notices in Germany? | Road notices `autobahn-road-warnings-01` | BASt `verkehr.autobahn.de` warnings with geometry (**GeoNutzV §2**). Warning ≠ gauge. | A river gauge or travel-time forecast. |
 | What is Finnish river discharge at a SYKE station? | River `syke-*-01` | SYKE Hydrologiarajapinta daily Q (**CC BY 4.0** — cite Syke). | A flood warning product. |
 | What is Czech in-situ PM2.5 (not cz-wx weather)? | Air `cz-aq-*-01` | ČHMÚ `air_quality/now` hourly PM2.5 (**CC BY 4.0**). | `cz-wx-*` weather pins. |
+| What is the live status of this London Underground / DLR / Overground line? | Line status `tfl-status-*` | TfL Unified API (**OGL**). Status ≠ weather; not a train position. | Weather, or Entur/Fintraffic rail positions. |
+| What is in-situ weather in **Slovenia** (not ARSO rivers)? | Weather `si-wx-*-01` | ARSO surface observations (**Source: ARSO**). Station obs. | `arso-river-*`; Open-Meteo as in-situ. |
+| What is in-situ weather in **Croatia**? | Weather `hr-wx-*-01` | DHMZ current observations (**Open Licence Croatia**). Not a forecast. | Open-Meteo as in-situ. |
+| What is Belgian measured grid load right now? | Grid load `elia-load-01` | Elia ods002 measured MW (**CC BY 4.0**). Load ≠ CO₂; ods191 is empty. | UK/RTE/Energinet carbon intensity. |
+| What are pump prices in this **Italian** city? | Fuel `it-fuel-*` | MIMIT official daily extract (**IODL 2.0**). 5 km median/lowest Gasolio and Benzina; 7-day window. | French `fr-fuel-*` E10/SP98; a single branded station. |
+| What is the DWD pollen danger index for this German region? | Pollen danger `dwd-pollen-*` | DWD s31fg.json forecast index 0–3 (**CC BY 4.0**). Index ≠ grains. | MeteoSwiss `ch-pollen-*` grain counts. |
 | Where are trains in Finland right now (click a train)? | Rail `fintraffic-rail-01` → `rail-tr-*` | Digitraffic train locations, **CC BY 4.0**. | EU rail or road TMS. |
 | Where is U.S. drought worst this week (click a state)? | Drought `usdm-01` → `drought-st-*` | USDM weekly state stats — attribute NDMC/USDA/NOAA/NASA. | Soil moisture or NWS alerts. |
 | Which U.S. states are in drought this week? | Drought `usdm-01` | U.S. Drought Monitor state stats — attribute NDMC/USDA/NOAA/NASA. | Soil moisture pin; flood CAP. |

@@ -331,14 +331,11 @@ def resolve(api_key: str) -> str:
     key = (api_key or "").strip()
     if not key:
         return ""
-    # Older ledgers store SHA-256 fingerprints of minted random tokens. Read
-    # those accounts without rewriting them so a rollback can still serve them.
-    # All newly issued tokens use hash_key(). Refuse ambiguous ownership.
-    legacy = hashlib.sha256(key.encode("utf-8")).hexdigest()
+    # Only PBKDF2 fingerprints (hash_key) are recognised. Refuse ambiguous ownership.
     with _ledger() as conn:
         rows = conn.execute(
-            "SELECT account_id, status FROM credit_accounts WHERE key_hash IN (?, ?)",
-            (hash_key(key), legacy),
+            "SELECT account_id, status FROM credit_accounts WHERE key_hash = ?",
+            (hash_key(key),),
         ).fetchall()
     if len(rows) != 1 or rows[0]["status"] != "active":
         return ""

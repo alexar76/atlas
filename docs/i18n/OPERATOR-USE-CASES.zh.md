@@ -111,6 +111,12 @@ ATLAS 是运营方的**传感器地图**，并带 **ATLAS Analyst**。GAIA 对 L
 | JMA 是否报告了地震？ | `jma-quake-01` | JMA 官方 `list.json`；不是 p2pquake，也不替代 USGS/EMSC。 |
 | 西北太平洋当前哪个台风活跃？ | `jma-typhoon-01` | JMA targetTc，Public Data License；空季 → offline，不是 NHC/JTWC。 |
 | **捷克**的现场天气如何？ | `cz-wx-*-01` | ČHMÚ climate-now，**CC BY 4.0**；不要把 Open-Meteo 当测站。 |
+| 这条伦敦 TfL 线路的实时状态如何？ | `tfl-status-*` | TfL Unified API，**OGL**；状态≠天气，也不是列车位置。 |
+| **斯洛文尼亚**的现场天气如何（不是 ARSO 河流）？ | `si-wx-*-01` | ARSO 地面观测，**Source: ARSO**。 |
+| **克罗地亚**的现场天气如何？ | `hr-wx-*-01` | DHMZ 当前观测，**Open Licence Croatia**；不是预报。 |
+| 比利时电网实测负荷如何？ | `elia-load-01` | Elia ods002 MW，**CC BY 4.0**；负荷≠二氧化碳。 |
+| 这座**意大利**城市的油价如何？ | `it-fuel-*` | MIMIT 官方每日摘录，**IODL 2.0**；5 公里，7 天窗口。 |
+| 德国该分区的 DWD 花粉危险指数如何？ | `dwd-pollen-*` | DWD 指数 0–3，**CC BY 4.0**；指数≠花粉粒。 |
 | **韩国**的现场天气如何？ | `kr-wx-*-01` | KMA ASOS，Public Nuri Type 1；需要 `GAIA_KMA_SERVICE_KEY`，不是 AirKorea。 |
 | Copernicus 是否观察到洪水？ | `gfm-flood-01` | Copernicus GFM，**CC BY 4.0**；需要 `GAIA_GFM_TOKEN`，不是 GloFAS 预报。 |
 | 当前 Estonia EWS 温度的稳健共识是什么？ | `atlas.field.consensus@v1`，网格 `ee-wx` | 带回执的 LIVE 实地读数中位数 / biweight；不是预报或官方国家数字。 |
