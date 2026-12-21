@@ -1,0 +1,20 @@
+{
+  "_about": "Sample requests a buyer might make that each ATLAS capability answers, written by ATLAS as its publisher. Published as representative_queries in the AIMarket v2 manifest; hubs rank search by them and ARD registries index by them (representativeQueries). 2-5 per capability, 3-160 characters, plain text.",
+  "atlas.watchbox.check@v1": ["alert me when ships or fires appear in this area", "check my watch area for live events", "is anything happening inside this bounding box"],
+  "atlas.fire.weather@v1": ["active fires and current weather near these coordinates", "satellite fire detections in this area today", "wildfire hotspots and wind in a region"],
+  "atlas.smoke.operations@v1": ["is this site under wildfire smoke right now", "smoke and PM2.5 at my facility", "should we stop outdoor work because of smoke"],
+  "atlas.border.wait.brief@v1": ["how long is the wait at the US-Canada border", "truck border crossing wait time near me", "current wait at a border crossing"],
+  "atlas.fire.incident.near@v1": ["wildfires near this address", "is there a fire within 50 km of me", "how contained is the closest wildfire"],
+  "atlas.situation.brief@v1": ["what is happening in this region right now", "risk summary for an area with sources", "floods, storms and alerts in a bounding box"],
+  "atlas.nearest.read@v1": ["nearest live sensor to these coordinates", "closest weather or water station to a point", "what is the nearest live reading here"],
+  "atlas.point.read@v1": ["read one map point by its id", "details and provenance of an ATLAS map object", "values behind a point on the map"],
+  "atlas.geomag.window@v1": ["geomagnetic storm risk at my location", "is the Kp index high enough to disturb drilling or GNSS", "space weather window for a coordinate"],
+  "atlas.pv.irradiance.record@v1": ["solar irradiance history for a PV plant", "how much did clouds cut my solar output", "soiling and irradiance record for a solar farm"],
+  "atlas.route.integrity@v1": ["GNSS jamming along my route", "is GPS reliable on this flight path or shipping lane", "route brief for interference and traffic"],
+  "atlas.observability.attest@v1": ["was weather radar working at this place and time", "prove which sensors covered an incident", "data availability for a location and time window"],
+  "atlas.gnss.degradation.read@v1": ["GPS interference near this point", "GNSS integrity over an area", "is GPS jamming reported here"],
+  "atlas.mesh.sample@v1": ["fair random sample of sensor stations", "pick stations without cherry-picking", "unbiased sample from a sensor network"],
+  "atlas.field.consensus@v1": ["robust average across many sensor stations", "consensus reading that one broken station cannot move", "median temperature across a sensor mesh"],
+  "atlas.field.posterior@v1": ["estimate the value between sensors with uncertainty", "interpolate a sensor field at a point", "Gaussian process map of a sensor network"],
+  "atlas.field.shape@v1": ["is this sensor field one cluster or several", "how are live stations grouped", "connected components of a sensor network"]
+}

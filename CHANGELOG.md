@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-21
+
+- Every capability publishes `representative_queries` in the v2 manifest: two to five requests a buyer might make,
+  written by ATLAS (`atlas/representative_queries.json`). Hubs rank search by them; Agentic Resource Discovery
+  registries index by them.
+
 ## [0.5.3] - 2026-12-19
 
 ### Removed

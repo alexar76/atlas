@@ -7,6 +7,9 @@ federation can crawl them once seeded. Invoke is free on the public edge today
 
 from __future__ import annotations
 
+import json
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from . import __version__
@@ -114,6 +117,14 @@ def well_known() -> dict[str, Any]:
     }
 
 
+@lru_cache(maxsize=1)
+def representative_queries() -> dict[str, list[str]]:
+    """capability_id -> sample requests a buyer might make that it answers, written by ATLAS as the publisher
+    (representative_queries.json). Hubs rank search by them; ARD registries index by them."""
+    data = json.loads((Path(__file__).with_name("representative_queries.json")).read_text(encoding="utf-8"))
+    return {k: list(v) for k, v in data.items() if not k.startswith("_")}
+
+
 def manifest() -> dict[str, Any]:
     settings = get_settings()
     base = (settings.public_url or "https://atlas.modelmarket.dev").rstrip("/")
@@ -127,6 +138,8 @@ def manifest() -> dict[str, Any]:
                 "source_hub_name": "ATLAS",
                 "invoke_url": f"{base}/ai-market/v2/invoke",
                 "trust_score": 0.5,
+                **({"representative_queries": representative_queries()[cap["capability_id"]]}
+                   if cap.get("capability_id") in representative_queries() else {}),
             }
         )
     body: dict[str, Any] = {

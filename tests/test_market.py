@@ -70,3 +70,23 @@ def test_manifest_signature_verifies(monkeypatch, tmp_path):
     except InvalidSignature as exc:  # pragma: no cover
         raise AssertionError("manifest signature failed") from exc
     assert sig["public_key"] == signer.public_key_b64
+
+
+def test_manifest_carries_the_publishers_sample_requests(monkeypatch, tmp_path):
+    """Every ATLAS capability lists 2-5 sample requests (representative_queries), the field hubs rank by and ARD
+    registries index by; each is plain text of 3-160 characters."""
+    from atlas import market
+    from atlas.products import PRODUCT_CAPS
+
+    monkeypatch.setenv("ATLAS_SIGNING_SEED_B64", base64.b64encode(Ed25519PrivateKey.generate().private_bytes_raw()).decode())
+    monkeypatch.setenv("ATLAS_SIGNING_KEY_PATH", str(tmp_path / "k"))
+    import atlas.signing as signing_mod
+
+    signing_mod._signer = None
+    tools = {t["capability_id"]: t for t in market.manifest()["tools"]}
+    queries = market.representative_queries()
+    assert all(tools[cid]["representative_queries"] == items for cid, items in queries.items())
+    assert set(queries) == {c["capability_id"] for c in PRODUCT_CAPS}
+    for cid, items in queries.items():
+        assert 2 <= len(items) <= 5, cid
+        assert all(isinstance(q, str) and 3 <= len(q) <= 160 and "://" not in q for q in items), cid
