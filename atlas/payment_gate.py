@@ -203,6 +203,33 @@ def max_per_caller() -> int:
         return 5
 
 
+def max_per_address() -> int:
+    """How many free priced calls one network address gets in a window, whoever declares what.
+
+    A declared visitor id holds its own allowance, so that agents behind one NAT do not share
+    five calls. The id is whatever the caller sends: a new value on every call was a new
+    allowance every call, and the 402 never came. The address is counted as well, so an id
+    can split an address's allowance and cannot multiply it. Four times the per-caller figure
+    unless the operator says otherwise (``ATLAS_TRIAL_MAX_PER_ADDRESS`` or ``max_per_address``
+    in the policy file); never below the per-caller figure.
+    """
+    raw = os.getenv("ATLAS_TRIAL_MAX_PER_ADDRESS")
+    if raw is None:
+        raw = _policy().get("max_per_address")
+    per_caller = max_per_caller()
+    try:
+        value = int(raw) if raw is not None else 4 * per_caller
+    except (TypeError, ValueError):
+        value = 4 * per_caller
+    return max(per_caller, value)
+
+
+def address_id(client_host: str = "") -> str:
+    """The ledger row that counts a network address across every id it declares."""
+    host = (client_host or "").strip()
+    return f"net:{host}" if host else "net:unknown"
+
+
 def window_key(now: float | None = None) -> str:
     fmt = _WINDOW_FORMATS.get(quota_window(), "")
     if not fmt:
@@ -287,17 +314,26 @@ def quota(caller: str) -> dict[str, Any]:
     }
 
 
-def consume(caller: str) -> dict[str, Any]:
-    """Take one from the allowance. Returns the quota state after the attempt."""
+def consume(caller: str, address: str = "") -> dict[str, Any]:
+    """Take one from the allowance. Returns the quota state after the attempt.
+
+    With ``address`` the call is also counted against that network address, in the same
+    transaction: it is refused when either the caller's or the address's allowance is spent,
+    and taken from both otherwise.
+    """
     window = window_key()
     allowance = max_per_caller()
+    address_allowance = max_per_address() if address else 0
     try:
         with _lock, _connect() as conn:
-            row = conn.execute(
-                "SELECT used FROM caller_trials WHERE caller_id = ? AND window_key = ?",
-                (caller, window),
-            ).fetchone()
-            used = int(row[0]) if row else 0
+            def _used(key: str) -> int:
+                found = conn.execute(
+                    "SELECT used FROM caller_trials WHERE caller_id = ? AND window_key = ?",
+                    (key, window),
+                ).fetchone()
+                return int(found[0]) if found else 0
+
+            used = _used(caller)
             if used >= allowance:
                 return {
                     "allowed": False,
@@ -307,13 +343,27 @@ def consume(caller: str) -> dict[str, Any]:
                     "quota_window": quota_window(),
                     "renews": quota_window() != "lifetime",
                 }
+            address_used = _used(address) if address else 0
+            if address and address_used >= address_allowance:
+                return {
+                    "allowed": False,
+                    "limited_by": "address",
+                    "used": address_used,
+                    "max": address_allowance,
+                    "remaining": 0,
+                    "quota_window": quota_window(),
+                    "renews": quota_window() != "lifetime",
+                }
             stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-            conn.execute(
-                "INSERT INTO caller_trials (caller_id, window_key, used, updated_at) "
-                "VALUES (?, ?, ?, ?) ON CONFLICT(caller_id, window_key) "
-                "DO UPDATE SET used = excluded.used, updated_at = excluded.updated_at",
-                (caller, window, used + 1, stamp),
-            )
+            for key, count in ((caller, used), (address, address_used)):
+                if not key:
+                    continue
+                conn.execute(
+                    "INSERT INTO caller_trials (caller_id, window_key, used, updated_at) "
+                    "VALUES (?, ?, ?, ?) ON CONFLICT(caller_id, window_key) "
+                    "DO UPDATE SET used = excluded.used, updated_at = excluded.updated_at",
+                    (key, window, count + 1, stamp),
+                )
             return {
                 "allowed": True,
                 "used": used + 1,
@@ -356,6 +406,14 @@ def payment_required_body(
             " rather than sharing your network's.",
         ],
     }
+    if state.get("limited_by") == "address":
+        # The figures above are the address's. Another id would be refused the same way, so
+        # the advice to send one is replaced by what is true.
+        body["free_allowance"]["scope"] = "network address"
+        body["how_to_continue"] = [
+            "This network address has used its free allowance for the window; "
+            f"another {VISITOR_HEADER} value does not add to it.",
+        ]
     if credits.enabled():
         body["credit"] = credit or {"recognized": False, "key_supplied": False}
         body["how_to_continue"].append(
@@ -475,8 +533,12 @@ def credit_headers() -> dict[str, str]:
     return headers
 
 
-def release(caller: str) -> dict[str, Any]:
-    """Hand one allowance back. Floors at zero, and never reaches into a closed window."""
+def release(caller: str, address: str = "") -> dict[str, Any]:
+    """Hand one allowance back. Floors at zero, and never reaches into a closed window.
+
+    ``address`` is the row ``consume`` counted the same call against; it gets its one back
+    too, and only when the caller's row did.
+    """
     window = window_key()
     allowance = max_per_caller()
     try:
@@ -498,6 +560,12 @@ def release(caller: str) -> dict[str, Any]:
                 "WHERE caller_id = ? AND window_key = ?",
                 (new_used, stamp, caller, window),
             )
+            if address and new_used < used:
+                conn.execute(
+                    "UPDATE caller_trials SET used = MAX(0, used - 1), updated_at = ? "
+                    "WHERE caller_id = ? AND window_key = ?",
+                    (stamp, address, window),
+                )
             return {"used": new_used, "released": new_used < used, "max": allowance,
                     "remaining": max(0, allowance - new_used),
                     "quota_window": quota_window()}
@@ -539,7 +607,7 @@ def reserve(capability_id: str, headers: Any, client_host: str = "") -> dict[str
         if verdict == "refused":
             return note
         credit_note = note
-    state = consume(caller_id(headers, client_host))
+    state = consume(caller_id(headers, client_host), address_id(client_host))
     if state.get("allowed"):
         return None
     return payment_required_body(capability_id, state, credit_note)
@@ -600,5 +668,5 @@ def settle(
             )
             return None
     if isinstance(result, dict) and result.get("ok") is False:
-        return release(caller_id(headers, client_host))
+        return release(caller_id(headers, client_host), address_id(client_host))
     return None

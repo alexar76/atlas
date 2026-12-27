@@ -103,8 +103,10 @@ from .geo import utc_now
 logger = logging.getLogger("atlas.delivery")
 
 MAX_ATTEMPTS = 5
-# 2s, 8s, 32s, 128s — bounded, and long enough that a receiver restart is survivable.
+# 2s, 4s, 8s, 16s between the attempts — bounded, and long enough that a receiver restart is survivable.
 BACKOFF_BASE_S = 2.0
+#: Deliveries of one pass that may run at the same time.
+MAX_PARALLEL_DELIVERIES = 16
 
 
 def sign_body(secret: str, body: bytes) -> str:
@@ -187,21 +189,50 @@ class DeliveryLoop:
         # owner can still read the evidence they already paid for, but we stop adding to
         # it — continuing to check a cancelled subscription would bill work nobody asked
         # for and would make the log claim a watch that was called off.
+        # Every watchbox is evaluated and logged first; the deliveries run after, together.
+        # A delivery with its retries can take about 105 s (5 attempts of 15 s, with 2, 4, 8
+        # and 16 s between them), and it used to run inside this loop: three subscribers
+        # whose webhook timed out made one pass longer than the interval, and every other
+        # tenant's log, the paid evidence of cadence, showed gaps they did not cause.
+        deliveries: list[Any] = []
         for row in watchbox_mod.STORE.list(include_inactive=False):
             try:
-                logged += 1 if await self.check_and_deliver(row) else 0
+                done, delivery = await self._check(row)
+                logged += 1 if done else 0
+                if delivery is not None:
+                    deliveries.append(delivery)
             except Exception:  # noqa: BLE001
                 logger.exception("watchbox %s failed", row.get("id"))
+        if deliveries:
+            slots = asyncio.Semaphore(MAX_PARALLEL_DELIVERIES)
+
+            async def bounded(delivery: Any) -> None:
+                async with slots:
+                    await delivery
+
+            for outcome in await asyncio.gather(*(bounded(d) for d in deliveries), return_exceptions=True):
+                if isinstance(outcome, asyncio.CancelledError):
+                    raise outcome
+                if isinstance(outcome, Exception):
+                    logger.error("watchbox delivery failed: %s: %s", type(outcome).__name__, outcome)
         return logged
 
     async def check_and_deliver(self, row: dict[str, Any]) -> bool:
+        """One watchbox: evaluate, log, and deliver before returning."""
+        done, delivery = await self._check(row)
+        if delivery is not None:
+            await delivery
+        return done
+
+    async def _check(self, row: dict[str, Any]) -> tuple[bool, Any]:
+        """Evaluate and log one watchbox. Returns (logged, the delivery still to run or None)."""
         # `evaluate` may be sync (tests) or async (the real path goes through the same
         # bbox-densifying station fetch the paid check SKU uses).
         result = self._evaluate(row)
         if inspect.isawaitable(result):
             result = await result
         if not result or not result.get("ok", True):
-            return False
+            return False, None
 
         payload = {
             "event": "atlas.watchbox.check",
@@ -233,9 +264,8 @@ class DeliveryLoop:
 
         url = (row.get("webhook_url") or "").strip()
         if not url:
-            return True  # logged; nothing subscribed to receive it
-        await self._deliver(check_id, url, row, payload, digest, signature)
-        return True
+            return True, None  # logged; nothing subscribed to receive it
+        return True, self._deliver(check_id, url, row, payload, digest, signature)
 
     async def _deliver(
         self,

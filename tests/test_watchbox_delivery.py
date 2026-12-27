@@ -600,3 +600,69 @@ class TestContinuityIsComputed:
     def test_unparseable_timestamps_are_counted_not_hidden(self, tmp_path):
         store = self._log(tmp_path, ["2026-08-01T00:00:00Z", "not-a-timestamp"])
         assert store.gaps("wb", expected_interval_s=300)["unparseable_timestamps"] == 1
+
+
+class TestOneSlowReceiverDoesNotDelayTheOthers:
+    """A delivery with its retries ran inside the pass over the watchboxes: a webhook that timed
+    out held the checks of every other watchbox behind it, and their log showed gaps."""
+
+    @pytest.mark.asyncio
+    async def test_every_box_is_logged_before_any_delivery_and_deliveries_run_together(self, tmp_path, monkeypatch):
+        import asyncio
+        import time
+
+        rows = [_wb(id=f"wb-{i}", webhook_url=f"https://receiver{i}.example.com/hook") for i in range(4)]
+        monkeypatch.setattr(watchbox_mod, "STORE", type("S", (), {"list": staticmethod(lambda include_inactive=False: rows)})())
+        store = mlog.MonitorLog(tmp_path / "log.db")
+        events: list[str] = []
+        evaluated: list[str] = []
+
+        def evaluate(row):
+            evaluated.append(row["id"])
+            events.append("check " + row["id"])
+            return _result()
+
+        loop = delivery_mod.DeliveryLoop(evaluate=evaluate, signer=_FakeSigner(), interval_s=3600,
+                                         store=store, client_factory=lambda: _FakeClient([200], []))
+        running = {"now": 0, "most": 0}
+
+        async def deliver(check_id, url, row, payload, digest, signature):
+            events.append("deliver " + row["id"])
+            running["now"] += 1
+            running["most"] = max(running["most"], running["now"])
+            await asyncio.sleep(0.2)                     # a receiver that is slow to answer
+            running["now"] -= 1
+
+        monkeypatch.setattr(loop, "_deliver", deliver)
+        started = time.monotonic()
+        assert await loop.tick() == 4
+        took = time.monotonic() - started
+        assert [e for e in events[:4]] == [f"check wb-{i}" for i in range(4)], events
+        assert running["most"] == 4, "the deliveries ran at the same time"
+        assert took < 0.2 * 3, f"one pass is one delivery long, not four ({took:.2f}s)"
+        assert all(len(store.checks(f"wb-{i}")) == 1 for i in range(4))
+
+    @pytest.mark.asyncio
+    async def test_a_delivery_that_raises_does_not_lose_the_others(self, tmp_path, monkeypatch):
+        rows = [_wb(id=f"wb-{i}", webhook_url=f"https://receiver{i}.example.com/hook") for i in range(3)]
+        monkeypatch.setattr(watchbox_mod, "STORE", type("S", (), {"list": staticmethod(lambda include_inactive=False: rows)})())
+        store = mlog.MonitorLog(tmp_path / "log.db")
+        loop = delivery_mod.DeliveryLoop(evaluate=lambda r: _result(), signer=_FakeSigner(), interval_s=3600,
+                                         store=store, client_factory=lambda: _FakeClient([200], []))
+        delivered: list[str] = []
+
+        async def deliver(check_id, url, row, payload, digest, signature):
+            if row["id"] == "wb-1":
+                raise RuntimeError("receiver exploded")
+            delivered.append(row["id"])
+
+        monkeypatch.setattr(loop, "_deliver", deliver)
+        assert await loop.tick() == 3
+        assert sorted(delivered) == ["wb-0", "wb-2"]
+
+    @pytest.mark.asyncio
+    async def test_a_single_box_is_still_delivered_before_check_and_deliver_returns(self, tmp_path):
+        sink: list[dict] = []
+        store, loop = _loop(tmp_path, [200], sink)
+        assert await loop.check_and_deliver(_wb()) is True
+        assert len(sink) == 1 and store.checks("wb-test")[0]["deliveries"][0]["delivered"] == 1

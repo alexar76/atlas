@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **One subscriber's failing webhook no longer delays the checks of every other watchbox.** A delivery with its
+  retries (about 105 s for a webhook that times out) ran inside the pass over the watchboxes, so three such
+  subscribers made one pass longer than the five-minute interval and every other tenant's monitoring log showed gaps
+  they did not cause. Every watchbox is now evaluated and logged first, and the deliveries of the pass run after, at
+  the same time (16 at most). The comment on the back-off said 2, 8, 32, 128 s; the code waits 2, 4, 8, 16 s.
+
+- The free allowance is counted per network address as well as per declared visitor id. The id is whatever the
+  caller sends in `X-AIMarket-Sandbox-Visitor`, and each new value was a new allowance, so one client sending a
+  fresh id with every call never got the 402 (40 of 40 priced calls passed with an allowance of 5). An address
+  now gets four times the per-caller figure in a window across every id it declares (`ATLAS_TRIAL_MAX_PER_ADDRESS`
+  or `max_per_address` in the policy file; never below the per-caller figure). The manifest publishes it as
+  `max_invokes_per_address`, and the 402 of an exhausted address says that another id does not add to it. A
+  refused product hands both counts back.
+- `/openapi.json` lists calls only: the map page, the embed page and the site icon left it. A directory had listed
+  "Favicon.svg API" among our APIs. All three are served as before.
+
 ## [0.5.4] - 2026-12-21
 
 - Every capability publishes `representative_queries` in the v2 manifest: two to five requests a buyer might make,

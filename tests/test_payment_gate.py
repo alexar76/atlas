@@ -283,3 +283,78 @@ def test_unmetered_or_dev_hosts_still_boot_on_the_default(monkeypatch, env):
         monkeypatch.setenv(k, v)
     monkeypatch.delenv("ATLAS_TRIAL_DB_PATH", raising=False)
     payment_gate.assert_durable_ledger()
+
+
+# ── a declared id splits an address's allowance; it does not multiply it ─────────────────────
+
+
+def _rotating(gate, n, ip="6.6.6.6", cap="atlas.watchbox.check@v1"):
+    """n priced calls from one address, each with a new visitor id. Returns the 402 bodies."""
+    refused = []
+    for i in range(n):
+        headers = _Headers({gate.VISITOR_HEADER: f"fresh-visitor-{i:04d}"})
+        due = gate.reserve(cap, headers, ip)
+        if due is None:
+            gate.settle(cap, headers, ip, result={"ok": True})
+        else:
+            refused.append(due)
+    return refused
+
+
+def test_a_new_visitor_id_on_every_call_does_not_keep_the_402_away(tmp_path, monkeypatch):
+    """40 of 40 passed before: each id was a new ledger row with its own allowance."""
+    gate = _gate(tmp_path, monkeypatch, maximum=5)
+    assert gate.max_per_address() == 20
+    refused = _rotating(gate, 40)
+    assert len(refused) == 20
+    body = refused[0]
+    assert body["error"] == "payment_required"
+    assert body["free_allowance"]["scope"] == "network address"
+    assert (body["free_allowance"]["max"], body["free_allowance"]["used"]) == (20, 20)
+    assert "does not add to it" in " ".join(body["how_to_continue"])
+    assert not any("hold your own allowance" in line for line in body["how_to_continue"])
+
+
+def test_another_address_is_not_affected(tmp_path, monkeypatch):
+    gate = _gate(tmp_path, monkeypatch, maximum=2)
+    assert len(_rotating(gate, 20, ip="6.6.6.6")) == 12          # 8 = 4 x 2 passed
+    assert _rotating(gate, 3, ip="7.7.7.7") == []
+
+
+def test_calls_without_a_header_count_against_the_address_too(tmp_path, monkeypatch):
+    gate = _gate(tmp_path, monkeypatch, maximum=5)
+    h, ip, cap = _Headers(), "6.6.6.6", "atlas.watchbox.check@v1"
+    for _ in range(5):
+        assert gate.reserve(cap, h, ip) is None
+        gate.settle(cap, h, ip, result={"ok": True})
+    assert gate.reserve(cap, h, ip)["free_allowance"].get("scope") is None   # the caller's own limit
+    assert len(_rotating(gate, 20, ip=ip)) == 5                                # 15 left of the address's 20
+
+
+def test_a_refused_product_hands_both_counts_back(tmp_path, monkeypatch):
+    gate = _gate(tmp_path, monkeypatch, maximum=1)
+    headers, ip, cap = _Headers({gate.VISITOR_HEADER: "agent-alpha-01"}), "5.5.5.5", "atlas.watchbox.check@v1"
+    for _ in range(10):
+        assert gate.reserve(cap, headers, ip) is None
+        gate.settle(cap, headers, ip, result={"ok": False, "refuse_reason": "bbox required"})
+    assert gate.quota(gate.caller_id(headers, ip))["used"] == 0
+    assert gate.quota(gate.address_id(ip))["used"] == 0
+
+
+def test_the_address_figure_is_the_operators_to_set_and_never_below_the_callers(tmp_path, monkeypatch):
+    gate = _gate(tmp_path, monkeypatch, maximum=5, policy={"max_per_address": 7})
+    assert gate.max_per_address() == 7
+    monkeypatch.setenv("ATLAS_TRIAL_MAX_PER_ADDRESS", "50")
+    assert gate.max_per_address() == 50
+    monkeypatch.setenv("ATLAS_TRIAL_MAX_PER_ADDRESS", "1")
+    assert gate.max_per_address() == 5
+    monkeypatch.setenv("ATLAS_TRIAL_MAX_PER_ADDRESS", "many")
+    assert gate.max_per_address() == 20
+
+
+def test_the_manifest_publishes_the_address_figure(tmp_path, monkeypatch):
+    gate = _gate(tmp_path, monkeypatch, maximum=5)
+    from atlas import market
+    terms = market._payment_terms()
+    assert terms["free_allowance"]["max_invokes_per_caller"] == 5
+    assert terms["free_allowance"]["max_invokes_per_address"] == gate.max_per_address() == 20

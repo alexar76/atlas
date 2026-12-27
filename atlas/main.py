@@ -1907,12 +1907,12 @@ def _read_html(name: str) -> str:
     raise HTTPException(status_code=404, detail=f"{name} not found — STATIC_ROOTS={STATIC_ROOTS}")
 
 
-@app.get("/", response_class=HTMLResponse)
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
 async def index() -> HTMLResponse:
     return HTMLResponse(_read_html("index.html"))
 
 
-@app.get("/embed", response_class=HTMLResponse)
+@app.get("/embed", response_class=HTMLResponse, include_in_schema=False)
 async def embed() -> HTMLResponse:
     return HTMLResponse(_read_html("embed.html"))
 
@@ -1942,7 +1942,7 @@ for _root in STATIC_ROOTS:
         break
 
 
-@app.get("/favicon.svg", response_class=Response)
+@app.get("/favicon.svg", response_class=Response, include_in_schema=False)
 async def favicon() -> Response:
     svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <rect width="64" height="64" rx="12" fill="#0b1218"/>

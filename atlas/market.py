@@ -28,6 +28,8 @@ def _payment_terms() -> dict[str, Any]:
         "enforced": payment_gate.enforced(),
         "free_allowance": {
             "max_invokes_per_caller": payment_gate.max_per_caller(),
+            # Every id one network address declares counts against this as well.
+            "max_invokes_per_address": payment_gate.max_per_address(),
             "quota_window": window,
             "renews": window != "lifetime",
             "caller_header": payment_gate.VISITOR_HEADER,
