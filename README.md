@@ -4,16 +4,16 @@
 <p align="center">
   <a href="https://github.com/alexar76/atlas/actions/workflows/ci.yml"><img src="https://github.com/alexar76/atlas/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/alexar76/atlas/actions/workflows/pages.yml"><img src="https://github.com/alexar76/atlas/actions/workflows/pages.yml/badge.svg" alt="Pages deploy" /></a>
-  <a href="https://atlas.modelmarket.dev/"><img src="https://raw.githubusercontent.com/alexar76/atlas/refs/heads/main/docs/badges/demo.svg" alt="Live demo status" /></a>
-  <a href="https://alexar76.github.io/atlas/"><img src="https://raw.githubusercontent.com/alexar76/atlas/refs/heads/main/docs/badges/landing.svg" alt="Landing" /></a>
-  <a href="https://pypi.org/project/aimarket-atlas/"><img src="https://raw.githubusercontent.com/alexar76/atlas/refs/heads/main/docs/badges/pypi.svg" alt="PyPI" /></a>
-  <a href="https://iot.modelmarket.dev/"><img src="https://raw.githubusercontent.com/alexar76/atlas/refs/heads/main/docs/badges/gaia.svg" alt="GAIA relays" /></a>
-  <img src="https://raw.githubusercontent.com/alexar76/atlas/refs/heads/main/docs/badges/python.svg" alt="Python >=3.11" />
-  <img src="https://raw.githubusercontent.com/alexar76/atlas/refs/heads/main/docs/badges/tests.svg" alt="101 tests passed" />
-  <img src="https://raw.githubusercontent.com/alexar76/atlas/refs/heads/main/docs/badges/docker.svg" alt="Docker ready" />
-  <img src="https://raw.githubusercontent.com/alexar76/atlas/refs/heads/main/docs/badges/maplibre.svg" alt="MapLibre SPA" />
-  <img src="https://raw.githubusercontent.com/alexar76/atlas/refs/heads/main/docs/badges/deepseek.svg" alt="DeepSeek default" />
-  <a href="https://github.com/alexar76/atlas/blob/main/LICENSE"><img src="https://raw.githubusercontent.com/alexar76/atlas/refs/heads/main/docs/badges/license.svg" alt="License: MIT" /></a>
+  <a href="https://atlas.modelmarket.dev/"><img src="https://raw.githubusercontent.com/alexar76/atlas/main/docs/badges/demo.svg" alt="Live demo status" /></a>
+  <a href="https://alexar76.github.io/atlas/"><img src="https://raw.githubusercontent.com/alexar76/atlas/main/docs/badges/landing.svg" alt="Landing" /></a>
+  <a href="https://pypi.org/project/aimarket-atlas/"><img src="https://raw.githubusercontent.com/alexar76/atlas/main/docs/badges/pypi.svg" alt="PyPI" /></a>
+  <a href="https://iot.modelmarket.dev/"><img src="https://raw.githubusercontent.com/alexar76/atlas/main/docs/badges/gaia.svg" alt="GAIA relays" /></a>
+  <img src="https://raw.githubusercontent.com/alexar76/atlas/main/docs/badges/python.svg" alt="Python >=3.11" />
+  <img src="https://raw.githubusercontent.com/alexar76/atlas/main/docs/badges/tests.svg" alt="624 tests passed" />
+  <img src="https://raw.githubusercontent.com/alexar76/atlas/main/docs/badges/docker.svg" alt="Docker ready" />
+  <img src="https://raw.githubusercontent.com/alexar76/atlas/main/docs/badges/maplibre.svg" alt="MapLibre SPA" />
+  <img src="https://raw.githubusercontent.com/alexar76/atlas/main/docs/badges/deepseek.svg" alt="DeepSeek default" />
+  <a href="https://github.com/alexar76/atlas/blob/main/LICENSE"><img src="https://raw.githubusercontent.com/alexar76/atlas/main/docs/badges/license.svg" alt="License: MIT" /></a>
 </p>
 <!-- /aicom-readme-badges -->
 
